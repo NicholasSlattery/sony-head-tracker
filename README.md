@@ -150,10 +150,47 @@ and troubleshooting steps in
 > varies with Sony firmware and the platform Bluetooth stack. This project never
 > spoofs another headset, changes Bluetooth identities, or modifies firmware.
 
+### Linux
+
+The Linux port is a command line bridge plus a GTK (libadwaita) desktop app. It
+discovers the headset by the Android Head Tracker HID descriptor, which appears
+as a `/dev/hidraw*` node. Validated on a WH-1000XM5, including Assetto Corsa
+Competizione through Proton.
+
+Install the desktop app:
+
+```bash
+# Fedora
+sudo dnf copr enable melcodesdev/sony-head-tracker && sudo dnf install sony-head-tracker
+
+# Arch, CachyOS, Manjaro: build the AUR package in packaging/aur/
+makepkg -si
+
+# Any distribution, from source (needs g++ 13+, GTK 4, libadwaita 1.4+)
+make && sudo make install PREFIX=/usr
+```
+
+Then launch **Sony Head Tracker**, click **Grant device access** once (it installs
+a udev rule so `/dev/hidraw*` is readable without root), reconnect the headset, and
+press **Start**. **Set up a game** wires OpenTrack for a Steam or Proton title.
+
+Terminal only:
+
+```bash
+make
+./build/sony-head-tracker probe     # verify the headset
+./build/sony-head-tracker bridge    # stream to OpenTrack on UDP 4242
+```
+
+Per distribution packages, the global recenter shortcut, Proton game setup, and
+troubleshooting are in [`docs/LINUX.md`](docs/LINUX.md). The pipeline internals
+are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 ## Contents
 
 - [Quick start](#quick-start)
 - [macOS guide](docs/MACOS.md)
+- [Linux guide](docs/LINUX.md)
 - [Compatibility](#compatibility)
 - [Where the data goes (ports)](#where-the-data-goes-ports)
 - [Gyroscope and accelerometer](#gyroscope-and-accelerometer)
@@ -206,6 +243,7 @@ below will be updated.
 | Sony WH-1000XM6 | community confirmed |
 | Sony WF-1000XM6 | community confirmed |
 | Sony ULT WEAR (WH-ULT900N) | community confirmed |
+| Sony LinkBuds S (WF-LS900N) | community confirmed |
 
 The table above records project-wide compatibility, primarily from the existing
 Windows implementation. The macOS backend uses the same descriptor-defined
@@ -223,7 +261,6 @@ already validated.
 - Sony LinkBuds Open (WF-L910)
 - Sony LinkBuds Fit (WF-LS910N)
 - Sony LinkBuds (WF-L900)
-- Sony LinkBuds S (WF-LS900N)
 
 A candidate model may still need the latest firmware before the sensor appears.
 Install Sony's **Sound Connect** app, connect the headphones, and update before
@@ -235,7 +272,7 @@ probing.
 | ------ | ------ | ----------- |
 | Sony WH-1000XM4 | Does not work | community confirmed |
 | Sony WH-1000XM3 | Not expected to work | not on Sony's head-tracking list |
-| Apple AirPods (all models, including AirPods Pro) | Not possible on Windows | see [Why AirPods can't work](#why-airpods-cant-work-yet) |
+| Apple AirPods (all models, including AirPods Pro) | Impossible on Windows; unimplemented on Linux | see [Why AirPods can't work](#why-airpods-cant-work-yet) |
 
 Models that are not on Sony's head-tracking list almost certainly carry no usable
 sensor. Bose QuietComfort Ultra models do head-tracked spatial audio and might one
@@ -261,9 +298,22 @@ covered by [pabloaul's `rtbuddy` Wireshark dissector](https://github.com/pabloau
 linked from the [LibrePods](https://github.com/librepods-org/librepods) README,
 so the only thing standing in the way on Windows is the L2CAP access.
 
-What this bridge does instead: it **recognises paired AirPods** and tells you
-exactly this, in `probe`, in `bridge`, and in the GUI, instead of failing
-silently.
+What this bridge does instead on Windows: it **recognises paired AirPods** and
+tells you exactly this, in `probe`, in `bridge`, and in the GUI, instead of
+failing silently.
+
+**On Linux the blocker above does not exist.** BlueZ hands L2CAP to user space as
+an ordinary socket, so PSM `0x1001` can be opened by an unprivileged process with
+no kernel driver at all — the one thing that makes this impossible on Windows is
+simply absent. That does not make it a feature yet: the channel is reachable, but
+Apple's head-orientation format is only partially understood (the one public
+decode recovers yaw and pitch but **no roll**, from offsets found on a single
+model). So AirPods remain unsupported here, as an unfinished job rather than a
+closed door.
+
+There is an experimental capture tool for anyone who owns AirPods and wants to
+help close the gap — what is known, what is not, and how to record a capture is
+in [`docs/AIRPODS.md`](docs/AIRPODS.md).
 
 ## Where the data goes (ports)
 
@@ -391,6 +441,28 @@ executable stays dependency-free with no extra linker arguments. The build is
 warning-clean at `/W4`. Every push is built and unit-tested in CI on
 `windows-latest`, and pushing a `v*` tag publishes the exe as a GitHub Release.
 See [`.github/workflows/build.yml`](.github/workflows/build.yml).
+
+### Linux
+
+Needs a C++20 compiler (g++ 13+ or clang 16+) and Linux headers
+(`linux/hidraw.h`). No external libraries.
+
+```bash
+make            # -> build/sony-head-tracker
+make test       # Linux test suite
+make portable   # static libstdc++, for redistributable binaries (Steam Deck)
+```
+
+CMake works too, via the `if(LINUX)` block:
+
+```bash
+cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
+cmake --build build/linux --target sony-head-tracker --parallel
+ctest --test-dir build/linux --output-on-failure
+```
+
+The desktop app needs Python 3, PyGObject, GTK 4 and libadwaita 1.4 or newer. See
+[`docs/LINUX.md`](docs/LINUX.md).
 
 ## Pair the headphones
 
