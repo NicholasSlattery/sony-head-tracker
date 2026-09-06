@@ -9,6 +9,7 @@
 #   make gui        run the GTK GUI against the built CLI
 #   make install-gui   add the GUI to your application menu
 #   make portable   build for redistribution (see PORTABLE below)
+#   make airpods-probe  experimental AirPods capture tool (docs/AIRPODS.md)
 #   make clean
 #
 # PORTABLE=1 links libstdc++ and libgcc statically. Distribution packages should
@@ -87,6 +88,15 @@ $(TEST_BIN): $(TEST_SRC) | $(BUILD)
 test: $(TEST_BIN)
 	./$(TEST_BIN)
 
+# Experimental AirPods capture tool. Not part of the app and not installed: it is
+# a standalone probe handed to testers who own AirPods, so we can decode Apple's
+# head-orientation format without owning a pair. Shares no code with the app.
+# See docs/AIRPODS.md.
+airpods-probe: $(BUILD)/airpods-probe
+
+$(BUILD)/airpods-probe: tools/airpods-probe.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) tools/airpods-probe.cpp -o $@ $(LDFLAGS)
+
 gui: $(BIN)
 	$(PYTHON) $(GUI_SCRIPT)
 
@@ -146,4 +156,4 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all portable test gui install-gui install uninstall clean
+.PHONY: all portable test airpods-probe gui install-gui install uninstall clean

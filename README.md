@@ -272,7 +272,7 @@ probing.
 | ------ | ------ | ----------- |
 | Sony WH-1000XM4 | Does not work | community confirmed |
 | Sony WH-1000XM3 | Not expected to work | not on Sony's head-tracking list |
-| Apple AirPods (all models, including AirPods Pro) | Not possible on Windows | see [Why AirPods can't work](#why-airpods-cant-work-yet) |
+| Apple AirPods (all models, including AirPods Pro) | Impossible on Windows; unimplemented on Linux | see [Why AirPods can't work](#why-airpods-cant-work-yet) |
 
 Models that are not on Sony's head-tracking list almost certainly carry no usable
 sensor. Bose QuietComfort Ultra models do head-tracked spatial audio and might one
@@ -298,9 +298,22 @@ covered by [pabloaul's `rtbuddy` Wireshark dissector](https://github.com/pabloau
 linked from the [LibrePods](https://github.com/librepods-org/librepods) README,
 so the only thing standing in the way on Windows is the L2CAP access.
 
-What this bridge does instead: it **recognises paired AirPods** and tells you
-exactly this, in `probe`, in `bridge`, and in the GUI, instead of failing
-silently.
+What this bridge does instead on Windows: it **recognises paired AirPods** and
+tells you exactly this, in `probe`, in `bridge`, and in the GUI, instead of
+failing silently.
+
+**On Linux the blocker above does not exist.** BlueZ hands L2CAP to user space as
+an ordinary socket, so PSM `0x1001` can be opened by an unprivileged process with
+no kernel driver at all — the one thing that makes this impossible on Windows is
+simply absent. That does not make it a feature yet: the channel is reachable, but
+Apple's head-orientation format is only partially understood (the one public
+decode recovers yaw and pitch but **no roll**, from offsets found on a single
+model). So AirPods remain unsupported here, as an unfinished job rather than a
+closed door.
+
+There is an experimental capture tool for anyone who owns AirPods and wants to
+help close the gap — what is known, what is not, and how to record a capture is
+in [`docs/AIRPODS.md`](docs/AIRPODS.md).
 
 ## Where the data goes (ports)
 
