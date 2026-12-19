@@ -163,7 +163,7 @@ final class HotKeyManager {
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
         ]
         let status = InstallEventHandler(GetApplicationEventTarget(), hotKeyEventHandler,
-                                         ItemCount(specs.count), &specs, nil, nil)
+                                         numericCast(specs.count), &specs, nil, nil)
         handlerInstalled = status == noErr
     }
 
@@ -182,7 +182,7 @@ private func hotKeyEventHandler(
     var identifier = EventHotKeyID()
     let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
                                    EventParamType(typeEventHotKeyID), nil,
-                                   ByteCount(MemoryLayout<EventHotKeyID>.size), nil, &identifier)
+                                   numericCast(MemoryLayout<EventHotKeyID>.size), nil, &identifier)
     guard status == noErr else { return status }
     let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
     let id = identifier.id
