@@ -19,6 +19,8 @@ Source0:        %{url}/archive/refs/heads/main.tar.gz#/%{name}-%{version}.tar.gz
 
 BuildRequires:  gcc-c++
 BuildRequires:  make
+BuildRequires:  pkgconfig(gio-2.0)
+BuildRequires:  pkgconfig(bluez)
 Requires:       gtk4
 Requires:       libadwaita >= 1.4
 Requires:       python3
@@ -40,10 +42,10 @@ Tracker.
 if [ -d sony-head-tracker-* ]; then mv sony-head-tracker-*/* . 2>/dev/null || true; fi
 
 %build
-make %{?_smp_mflags}
+make CONTROLS=1 %{?_smp_mflags}
 
 %install
-make install DESTDIR=%{buildroot} PREFIX=%{_prefix}
+make install CONTROLS=1 DESTDIR=%{buildroot} PREFIX=%{_prefix}
 
 %post
 udevadm control --reload-rules 2>/dev/null || :
@@ -55,6 +57,7 @@ udevadm trigger 2>/dev/null || :
 %{_bindir}/sony-head-tracker
 %{_bindir}/sony-head-tracker-gui
 %{_bindir}/sony-head-tracker-recenter
+%{_bindir}/sony-headphones
 %{_prefix}/lib/udev/rules.d/70-sony-head-tracker.rules
 %{_datadir}/applications/io.github.sonyheadtracker.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.sonyheadtracker.svg
