@@ -71,21 +71,39 @@ Pick whichever fits your setup:
   `sudo make uninstall PREFIX=/usr`.
 - **Release download (x86-64):** `sony-head-tracker-linux-x64.tar.gz` from the
   [latest release](https://github.com/NicholasSlattery/sony-head-tracker/releases/latest).
-  It is built on Ubuntu 24.04 and needs glibc 2.38 or newer (Ubuntu 24.04,
-  Debian 13, Fedora 39 or later); on older systems, build from source. The GTK app
+  The v3.0.0 binaries need glibc 2.38 or newer and a recent libstdc++
+  (GLIBCXX_3.4.32 for the helper). On older systems, build from source. The GTK app
   still needs the Python and GTK packages from [Install the runtime](#install-the-runtime),
   but not the compilers. Its launchers expect `/usr`, and the archive also holds
-  docs at its top level, so extract only the `usr/` tree:
+  docs at its top level. Download `SHA256SUMS.txt` from the same release.
+  In the download directory, verify the archive before installing it with GNU tar.
+  Preserve existing system directory permissions and ignore the build machine's
+  file ownership, especially with the v3.0.0 archive.
 
   ```bash
-  sudo tar -xzf sony-head-tracker-linux-x64.tar.gz -C / ./usr
+  grep -E '^[0-9a-fA-F]{64}  sony-head-tracker-linux-x64\.tar\.gz$' SHA256SUMS.txt | sha256sum -c - &&
+    sudo tar --no-same-owner --no-overwrite-dir -xzf sony-head-tracker-linux-x64.tar.gz -C / ./usr
   ```
 
-  Your package manager does not track these files. To remove them:
+  Only use these removal commands for a manual archive install. If you
+  switched to a distribution package, use its package manager instead.
+  The last command leaves nonempty directories in place.
 
   ```bash
-  tar -tzf sony-head-tracker-linux-x64.tar.gz ./usr | grep -v '/$' | sed 's/^\.//' | sudo xargs rm -f
-  sudo rm -r /usr/share/sony-head-tracker
+  sudo rm -f -- /usr/bin/sony-head-tracker /usr/bin/sony-headphones \
+    /usr/bin/sony-head-tracker-gui /usr/bin/sony-head-tracker-recenter \
+    /usr/lib/udev/rules.d/70-sony-head-tracker.rules \
+    /usr/share/applications/io.github.sonyheadtracker.desktop \
+    /usr/share/icons/hicolor/scalable/apps/io.github.sonyheadtracker.svg
+  sudo rm -f -- /usr/share/sony-head-tracker/sony_head_tracker_gui.py \
+    /usr/share/sony-head-tracker/extras/70-sony-head-tracker.rules \
+    /usr/share/sony-head-tracker/scripts/recenter.sh \
+    /usr/share/sony-head-tracker/scripts/connect-headset-hid.sh \
+    /usr/share/sony-head-tracker/scripts/setup-recenter-shortcut.sh \
+    /usr/share/sony-head-tracker/scripts/setup-steam-game.sh \
+    /usr/share/sony-head-tracker/scripts/install-opentrack.sh
+  sudo rmdir --ignore-fail-on-non-empty /usr/share/sony-head-tracker/scripts \
+    /usr/share/sony-head-tracker/extras /usr/share/sony-head-tracker
   ```
 
 - **AppImage (single file, any distro):** experimental, see
