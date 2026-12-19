@@ -56,15 +56,15 @@ needs nothing else:
 
 ```bash
 make                 # build/sony-head-tracker
-make test            # Linux parser and UDP tests
+make test            # core and Linux tests
 make gui             # run the GTK GUI against the built CLI
 ```
 
 The GUI additionally needs Python 3, PyGObject, GTK 4 and libadwaita 1.4 or
 later.
 
-CI builds and tests Linux with CMake on Ubuntu 24.04. `ctest` also runs the core
-suite that `make test` leaves out, so run this before opening a PR:
+CI builds and tests Linux with CMake on Ubuntu 24.04, so run this before opening
+a PR:
 
 ```bash
 cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
@@ -114,8 +114,8 @@ APIs) in [`tests/`](tests) — quaternion/Euler maths, signed bitfield decoding,
 recenter/smoothing/axis mapping, JSON serialisation, and malformed-input handling.
 Add a test alongside any change to the core, and run `build-tests.cmd` before you
 open a PR. On macOS and Linux, `ctest` runs the same core suite plus each
-platform's own tests (see the build sections above); `make test` on Linux runs
-only the Linux parser and UDP tests.
+platform's own tests (see the build sections above), and on Linux `make test`
+runs the core suite too.
 
 ## Style
 

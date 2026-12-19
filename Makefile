@@ -5,7 +5,7 @@
 # CMake `if(LINUX)` target. See docs/LINUX.md.
 #
 #   make            build the CLI
-#   make test       build + run the Linux test suite
+#   make test       build + run the Linux and core test suites
 #   make gui        run the GTK GUI against the built CLI
 #   make install-gui   add the GUI to your application menu
 #   make portable   build for redistribution (see PORTABLE below)
@@ -71,6 +71,15 @@ TEST_SRC := src/hid_descriptor.cpp src/linux/hid_report_parser.cpp \
 	tests/test_main.cpp tests/report_parser_tests.cpp \
 	tests/posix_udp_tests.cpp src/macos/output_udp_posix.cpp src/protocol.cpp
 TEST_BIN := $(BUILD)/linux-tests
+# Core suite: the same sources as the sony_head_tracker_tests CMake target, so
+# `make test` covers what `ctest` does (packagers run it during their builds).
+CORE_TEST_SRC := $(CORE) \
+	src/headphones_protocol.cpp src/headphones_session.cpp src/headphones_emulator.cpp \
+	tests/test_main.cpp tests/test_headphones_protocol.cpp tests/test_headphones_session.cpp \
+	tests/math_tests.cpp tests/macos_support_tests.cpp tests/orientation_tests.cpp \
+	tests/protocol_tests.cpp tests/descriptor_tests.cpp tests/config_tests.cpp \
+	tests/diagnostics_tests.cpp
+CORE_TEST_BIN := $(BUILD)/core-tests
 
 all: $(BIN)
 
@@ -85,8 +94,12 @@ $(BIN): $(APP_SRC) | $(BUILD)
 $(TEST_BIN): $(TEST_SRC) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(TEST_SRC) -o $@ $(LDFLAGS)
 
-test: $(TEST_BIN)
-	./$(TEST_BIN)
+$(CORE_TEST_BIN): $(CORE_TEST_SRC) | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(CORE_TEST_SRC) -o $@ $(LDFLAGS)
+
+test: $(TEST_BIN) $(CORE_TEST_BIN)
+	$(TEST_BIN)
+	$(CORE_TEST_BIN)
 
 gui: $(BIN)
 	$(PYTHON) $(GUI_SCRIPT)
