@@ -38,9 +38,8 @@ ctest --test-dir build/linux --output-on-failure
 build/linux/sony-headphones --help
 ```
 
-The release tarball includes `sony-headphones`. `make`, `make install` and the
-AUR recipe do not build it, so on those installs the **Headphone controls** panel
-reports it as unavailable.
+The release tarball includes `sony-headphones`. An install without it shows the
+**Headphone controls** panel as unavailable.
 
 When checking out scripts on Windows, use `bash scripts/name.sh` or restore
 execute permissions with `chmod +x scripts/*.sh` on Linux.

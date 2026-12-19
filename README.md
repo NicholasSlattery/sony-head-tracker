@@ -415,9 +415,9 @@ See [`.github/workflows/build.yml`](.github/workflows/build.yml).
 
 ### Linux
 
-`make && make test` builds the CLI and runs the Linux tests with nothing but
-g++ 13+ or clang 16+. CMake builds the same sources plus the optional
-`sony-headphones` controls helper. See [Building](docs/LINUX.md#building) in
+`make && make test` builds the CLI and runs the tests with nothing but g++ 13+
+or clang 16+. The optional `sony-headphones` controls helper also needs the
+BlueZ and GIO development packages. See [Building](docs/LINUX.md#building) in
 the Linux guide.
 
 ## Pair the headphones
