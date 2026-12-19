@@ -49,6 +49,40 @@ cl /std:c++latest /EHsc /permissive- /utf-8 /O2 /W4 /DUNICODE /D_UNICODE /I incl
 The build must be **warning-clean at `/W4`**. CI compiles and unit-tests every push
 on `windows-latest`; please make sure your change builds and passes there too.
 
+### Linux
+
+You need g++ 13 or later, or clang 16 or later (`std::format`). The `Makefile`
+needs nothing else:
+
+```bash
+make                 # build/sony-head-tracker
+make test            # core and Linux tests
+make gui             # run the GTK GUI against the built CLI
+```
+
+The GUI additionally needs Python 3, PyGObject, GTK 4 and libadwaita 1.4 or
+later.
+
+CI builds and tests Linux with CMake on Ubuntu 24.04, so run this before opening
+a PR:
+
+```bash
+cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
+cmake --build build/linux --parallel
+ctest --test-dir build/linux --output-on-failure
+python3 -m py_compile gui/sony_head_tracker_gui.py
+```
+
+With the BlueZ and GIO development packages and `pkg-config` installed
+(`libbluetooth-dev libglib2.0-dev pkg-config` on Ubuntu), CMake also builds the
+optional `sony-headphones` controls helper and its tests, as CI does. Without
+them it skips that target and says so.
+
+Keep both builds warning-clean at `-Wall -Wextra`, the flags they already pass.
+Reading `/dev/hidraw*` needs the udev rule in [`extras/`](extras) or root. See
+[`docs/LINUX.md`](docs/LINUX.md) for that, distribution dependencies, packaging
+and OpenTrack/Proton setup.
+
 ## Project layout
 
 Headers live in [`include/sony_head_tracker/`](include/sony_head_tracker) and
@@ -61,6 +95,13 @@ implementations in [`src/`](src), inside the `sony` namespace:
   `bluetooth` (repair), `output_udp`, `gui`, `main`. These include
   `windows_prelude.hpp`, which owns the Windows/HID/Sensor/Bluetooth headers and
   the `#pragma comment(lib, ...)` link directives.
+- **Platform layer (Linux):** `hid_backend_linux` (hidraw enumeration and
+  reading), `hid_report_parser` (stands in for Windows `HidP_*` and macOS IOKit
+  element parsing), `logger_linux`, `platform_compat` and `main_linux`, in
+  [`src/linux/`](src/linux), plus the POSIX UDP transport shared with macOS.
+  The GTK GUI is separate, in [`gui/`](gui), and drives the CLI rather than
+  linking against it. The optional headphone controls helper's Linux transport
+  is [`src/controls/linux.cpp`](src/controls/linux.cpp).
 
 Keep hardware access in the platform layer and tracking maths in the pure core:
 every backend should emit a `MotionSample`, and anything that can be tested without
@@ -72,7 +113,9 @@ a headset belongs in a pure unit rather than behind a Windows API.
 APIs) in [`tests/`](tests) — quaternion/Euler maths, signed bitfield decoding,
 recenter/smoothing/axis mapping, JSON serialisation, and malformed-input handling.
 Add a test alongside any change to the core, and run `build-tests.cmd` before you
-open a PR.
+open a PR. On macOS and Linux, `ctest` runs the same core suite plus each
+platform's own tests (see the build sections above), and on Linux `make test`
+runs the core suite too.
 
 ## Style
 
@@ -90,7 +133,11 @@ verified the change. Useful evidence:
 
 - `sony-head-tracker.exe probe` output showing the descriptor.
 - `sony-head-tracker.exe dump --seconds 5` for raw report changes.
+- On Linux and macOS the same `probe` and `dump` subcommands exist, as
+  `sony-head-tracker` and `sony-head-tracker-macos` in your build directory.
 - A short screen capture of the GUI for visual changes.
+- On Linux, say which distribution and kernel you tested on, and whether the
+  headset attached as a `/dev/hidraw*` node without needing root.
 
 ## Pull requests
 
@@ -102,5 +149,6 @@ verified the change. Useful evidence:
 ## Reporting bugs
 
 Open an issue using the bug report template. Bluetooth/HID behaviour varies a
-lot across firmware and Windows builds, so please include your Windows version,
-your Sony headset model and firmware version, and the relevant `probe`/log output.
+lot across firmware and OS builds, so please include your OS version (on Linux,
+your distribution and `uname -r`), your Sony headset model and firmware version,
+and the relevant `probe`/log output.
