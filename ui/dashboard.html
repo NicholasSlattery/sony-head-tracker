@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"
+        />
+        <title>Sony Head Tracker</title>
+        <style>
+            /*STYLE*/
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand">
+                <span class="logo" data-icon="logo"></span><span>Sony Head<br />Tracker</span>
+            </div>
+            <nav aria-label="Main navigation"></nav>
+            <button
+                class="tray"
+                data-cmd="tray"
+                title="Keep tracking in the system tray. Reopen with Ctrl + Alt + H."
+                data-icon="tray"
+            >
+                Hide to tray
+            </button>
+        </header>
+        <main>
+            <section id="Tracking">
+                <div class="row heading">
+                    <h1>Head tracking</h1>
+                    <div class="actions">
+                        <button id="demo" class="link" data-cmd="demo">Try demo</button>
+                        <button id="compact" data-icon="compact" data-cmd="compact">Compact</button>
+                    </div>
+                </div>
+                <article class="hero idle">
+                    <div class="headline">
+                        <div id="status" role="status">Checking Bluetooth</div>
+                        <h2 id="device">Your headphones</h2>
+                        <p id="hint">Looking for your motion sensor…</p>
+                        <div class="actions" id="recovery">
+                            <button class="primary" data-icon="shield" data-cmd="repair">
+                                Repair Tracker
+                            </button>
+                            <button
+                                data-cmd="refresh"
+                                data-icon="refresh"
+                                id="retry"
+                                title="Refresh sensors"
+                            >
+                                Refresh
+                            </button>
+                        </div>
+                        <div class="actions" id="liveActions" hidden>
+                            <button class="primary" data-icon="center" data-cmd="center">
+                                Recenter
+                            </button>
+                            <button data-cmd="pause" id="pause">Pause</button>
+                            <button id="delay" data-cmd="delay" title="Recenter in three seconds">
+                                3s timer
+                            </button>
+                        </div>
+                        <div class="actions foot">
+                            <button id="guide" class="link" data-go="Setup">Connection help</button>
+                            <button id="resume" class="link" data-cmd="resume" hidden>
+                                Recenter and resume
+                            </button>
+                            <button id="send" class="link" data-cmd="send" hidden></button>
+                            <span id="step"></span>
+                        </div>
+                    </div>
+                    <div class="art" hidden id="viewer" aria-label="Head direction">
+                        <div id="viewField">
+                            <canvas id="pose" aria-hidden="true"></canvas>
+                            <canvas id="sight" aria-hidden="true"></canvas>
+                        </div>
+                        <div class="viewTools">
+                            <div class="views" role="group" aria-label="View angle">
+                                <button
+                                    id="mirror"
+                                    aria-pressed="true"
+                                    title="Match your left and right"
+                                >
+                                    Front
+                                </button>
+                                <button id="above" aria-pressed="false" title="Look down from above">
+                                    Above
+                                </button>
+                            </div>
+                            <button
+                                id="enlarge"
+                                aria-label="Enlarge preview"
+                                aria-expanded="false"
+                                title="Enlarge preview"
+                            >
+                                <svg
+                                    viewBox="0 0 20 20"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"
+                                    stroke-linecap="round"
+                                >
+                                    <path d="M3 8V3H8M12 3H17V8M17 12V17H12M8 17H3V12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="heading">No motion signal</div>
+                    </div>
+                </article>
+                <article class="readout">
+                    <div class="row">
+                        <h2>Live motion</h2>
+                        <button class="link" data-go="Session" data-icon="graph">View graph</button>
+                    </div>
+                    <div class="meters">
+                        <div>
+                            <div class="row"><span>Yaw</span><strong>—</strong></div>
+                            <div class="track"><i></i></div>
+                        </div>
+                        <div>
+                            <div class="row"><span>Pitch</span><strong>—</strong></div>
+                            <div class="track"><i></i></div>
+                        </div>
+                        <div>
+                            <div class="row"><span>Roll</span><strong>—</strong></div>
+                            <div class="track"><i></i></div>
+                        </div>
+                    </div>
+                </article>
+                <div class="columns quick">
+                    <article>
+                        <div class="row">
+                            <h2>Profile</h2>
+                            <button class="link" data-go="Profiles">Manage</button>
+                        </div>
+                        <select id="profile" aria-label="Active profile"></select>
+                        <label class="row" for="smooth">Response<output id="val"></output></label>
+                        <input type="range" min="1" max="100" id="smooth" />
+                        <div class="row muted"><small>Smoother</small><small>Faster</small></div>
+                    </article>
+                    <article class="shortcuts">
+                        <button data-go="Sound" data-icon="sound">
+                            <span
+                                >Headphone controls<small id="phones"
+                                    >Noise control, battery and EQ</small
+                                ></span
+                            >
+                        </button>
+                        <button data-go="Calibration" data-icon="target">
+                            <span>Calibrate tracking<small>Correct drift and check axes</small></span>
+                        </button>
+                        <button data-go="Outputs" data-icon="outputs">
+                            <span>Outputs<small id="routes">OpenTrack, JSON and OSC</small></span>
+                        </button>
+                    </article>
+                </div>
+            </section>
+            <section id="Sound" hidden>
+                <div class="row heading">
+                    <h1>Headphone controls</h1>
+                </div>
+                <article class="audioHead">
+                    <div class="row">
+                        <h2 id="audioName">Sony headphones</h2>
+                        <button id="audioReload" data-icon="refresh">Refresh</button>
+                    </div>
+                    <p id="audioStatus" role="status">Checking paired devices…</p>
+                    <div class="actions">
+                        <select aria-label="Paired headset" id="audioDevice"></select
+                        ><button class="primary" id="audioConnect">Connect</button>
+                        <button id="audioDisconnect" hidden>Disconnect controls</button>
+                    </div>
+                </article>
+                <div id="soundControls"></div>
+            </section>
+            <section id="Calibration" hidden>
+                <div class="row heading"><h1>Calibration</h1></div>
+                <div class="columns">
+                    <article>
+                        <div class="row">
+                            <h2>Drift calibration</h2>
+                            <span id="driftProfile"></span>
+                        </div>
+                        <p>
+                            Lay the headset flat and leave it still. Let tracking settle for at least 30
+                            seconds first. A longer test is better for slow drift.
+                        </p>
+                        <div class="row">
+                            <select id="minutes" aria-label="Test duration">
+                                <option value="10">10 seconds · quick</option>
+                                <option value="30">30 seconds</option>
+                                <option value="60" selected>1 minute</option>
+                                <option value="600">10 minutes</option>
+                            </select>
+                            <button id="drift">Start test</button>
+                        </div>
+                        <progress
+                            id="driftProgress"
+                            max="1"
+                            value="0"
+                            aria-label="Calibration progress"
+                            hidden
+                        ></progress>
+                        <p id="result" role="status"></p>
+                        <button id="useRate" hidden>Use measurement</button>
+                    </article>
+                    <article>
+                        <h2>Yaw compensation</h2>
+                        <p>
+                            Enter the direction the view drifts. The tracker applies the opposite
+                            rotation. Set strength to zero to disable it.
+                        </p>
+                        <label class="row"
+                            >Observed direction<select id="driftDirection">
+                                <option value="1">Positive yaw (+)</option>
+                                <option value="-1">Negative yaw (−)</option>
+                            </select></label
+                        >
+                        <label class="row"
+                            >Drift in °/min<input
+                                type="number"
+                                id="driftMagnitude"
+                                min="0"
+                                max="5"
+                                step="0.001"
+                                required
+                        /></label>
+                        <label class="row" for="driftStrength"
+                            >Strength<output id="driftPercent"></output
+                        ></label>
+                        <input type="range" min="0" max="100" id="driftStrength" />
+                        <p id="effectiveDrift"></p>
+                        <div class="row">
+                            <button class="primary" id="applyDrift">Apply to profile</button>
+                            <button id="clearDrift">Reset to zero</button>
+                        </div>
+                    </article>
+                </div>
+                <article>
+                    <h2>Check movement</h2>
+                    <p id="instruction">
+                        Face forward, recenter and follow three short movements. Use a comfortable range
+                        of 15–30°.
+                    </p>
+                    <div id="bars"></div>
+                    <p id="assessment" role="status"></p>
+                    <div class="row">
+                        <button class="primary" id="calibrate">Begin check</button
+                        ><button id="again">Retry</button><button data-go="Profiles">Tune axes</button>
+                    </div>
+                </article>
+            </section>
+            <section id="Profiles" hidden>
+                <div class="row heading">
+                    <h1>Profiles</h1>
+                    <button id="undo">Undo last change</button>
+                </div>
+                <div class="columns">
+                    <article>
+                        <label class="stack">Saved profile<select id="pick"></select></label>
+                        <div class="row">
+                            <button id="dup">Duplicate</button><button id="rename">Rename</button
+                            ><button id="remove">Delete</button>
+                        </div>
+                        <label class="stack"
+                            >Application for automatic switching<input
+                                id="app"
+                                placeholder="e.g. FlightSimulator.exe"
+                        /></label>
+                        <label
+                            ><input type="checkbox" id="automatic" /> Follow the foreground
+                            application</label
+                        >
+                        <p>When focus leaves a linked app, your manually selected profile returns.</p>
+                    </article>
+                    <article>
+                        <h2>Movement</h2>
+                        <label class="row">Axis order<select id="order"></select></label>
+                        <div class="row" id="signs"></div>
+                        <label
+                            ><input type="checkbox" id="correction" /> Estimate gyro bias when
+                            still</label
+                        >
+                        <button class="link" data-go="Calibration">Calibrate drift</button>
+                        <p id="diff"></p>
+                        <button id="reset">Reset profile</button>
+                        <button data-cmd="import">Import…</button>
+                        <button data-cmd="export">Export</button>
+                    </article>
+                </div>
+            </section>
+            <section id="Outputs" hidden>
+                <div class="row heading"><h1>Outputs</h1></div>
+                <div class="columns">
+                    <article>
+                        <h2>Output routing</h2>
+                        <p>All outputs stay on this computer (127.0.0.1).</p>
+                        <label class="row"
+                            >Base port<input type="number" min="1" max="65534" id="udpPort"
+                        /></label>
+                        <label
+                            ><input type="checkbox" id="track" /> OpenTrack · <span class="port"></span
+                        ></label>
+                        <label
+                            ><input type="checkbox" id="json" /> JSON telemetry ·
+                            <span id="jsonPort"></span
+                        ></label>
+                        <label class="row"
+                            >OSC /ypr port<input type="number" id="osc" min="0" max="65535"
+                        /></label>
+                        <p>
+                            Use 0 to disable OSC. For spatial audio, select a receiver expecting three
+                            floats in degrees, ordered yaw, pitch and roll.
+                        </p>
+                    </article>
+                    <article>
+                        <h2>OpenTrack response</h2>
+                        <label class="row"
+                            >Gain<input type="number" min="0.1" max="5" step="0.1" id="gain"
+                        /></label>
+                        <label class="row"
+                            >Dead zone (°)<input type="number" min="0" max="20" step="0.5" id="dead"
+                        /></label>
+                        <canvas id="curve" aria-label="Output response preview"></canvas>
+                        <button id="unity">Restore one-to-one</button>
+                    </article>
+                </div>
+                <article>
+                    <h2>Connect OpenTrack</h2>
+                    <p>
+                        Select <b>UDP over network</b> in OpenTrack. Use port <b class="port"></b> and
+                        press Start. Confirm the preview moves, then choose the output your game
+                        supports.
+                    </p>
+                    <p>
+                        A game must support the selected input. Sending UDP alone cannot confirm a game
+                        is receiving it. Apply smoothing and bind recenter in just one app to avoid
+                        doubling their effect.
+                    </p>
+                    <button data-cmd="profileFile">Save OpenTrack file</button>
+                    <button data-cmd="selftest">Test loopback</button>
+                </article>
+            </section>
+            <section id="Setup" hidden>
+                <div class="row heading"><h1>Connection help</h1></div>
+                <div class="columns">
+                    <article>
+                        <h2>Bluetooth</h2>
+                        <p>
+                            Pair through Windows and check the firmware in Sound Connect. If the phone
+                            holds the connection, pause it or disconnect it briefly.
+                        </p>
+                        <div class="row">
+                            <button data-cmd="bluetooth">Open Bluetooth</button
+                            ><button data-cmd="probe">Check services</button>
+                        </div>
+                        <p id="services" role="status">
+                            Check services to see which paired devices advertise tracking.
+                        </p>
+                        <label class="stack">Motion sensor<select id="sensor"></select></label>
+                        <button data-cmd="refresh">Refresh sensors</button>
+                    </article>
+                    <article>
+                        <h2>Wake a silent tracker</h2>
+                        <p id="sensorState"></p>
+                        <p>
+                            Some headsets need stereo playback before tracking begins. Try music or a
+                            short silent stream on the matched output.
+                        </p>
+                        <button data-cmd="wake">Wake with silence</button>
+                        <p>
+                            If audio works but the motion sensor is missing, allow Windows to restore the
+                            tracker.
+                        </p>
+                        <button class="primary" data-icon="shield" data-cmd="repair">
+                            Repair Tracker
+                        </button>
+                        <p id="repair" role="status"></p>
+                        <div id="repairComparison" hidden>
+                            <div class="row">
+                                <div>Before repair<strong id="before"></strong></div>
+                                <div>After repair<strong id="after"></strong></div>
+                            </div>
+                            <button class="link" data-go="Session">Review diagnostics</button>
+                        </div>
+                    </article>
+                </div>
+                <article>
+                    <h2>Device compatibility</h2>
+                    <input
+                        id="search"
+                        type="search"
+                        placeholder="Search model, OS or firmware"
+                        aria-label="Filter compatibility"
+                    />
+                    <div id="models"></div>
+                </article>
+            </section>
+            <section id="Session" hidden>
+                <div class="row heading"><h1>Diagnostics</h1></div>
+                <article class="graph">
+                    <div class="row">
+                        <h2>Motion history</h2>
+                        <label><input id="compare" type="checkbox" /> Compare unsmoothed yaw</label>
+                    </div>
+                    <canvas id="chart" aria-label="Recent yaw, pitch and roll in degrees"></canvas>
+                    <div class="row muted" id="stats">Awaiting data</div>
+                </article>
+                <div class="columns">
+                    <article>
+                        <h2>Signal health</h2>
+                        <p id="source"></p>
+                        <div id="health"></div>
+                    </article>
+                    <article>
+                        <h2>Local motion trace</h2>
+                        <p>
+                            Keep up to 15,000 recent samples in memory. The CSV includes time, rotation,
+                            gyroscope, resets, centers, angles and gaps. No device names or network
+                            upload.
+                        </p>
+                        <div class="row">
+                            <button id="trace" data-cmd="trace">Record</button
+                            ><button data-cmd="csv">Save CSV</button
+                            ><button data-cmd="erase">Clear</button>
+                        </div>
+                        <p id="size"></p>
+                    </article>
+                </div>
+                <article>
+                    <h2>Support report</h2>
+                    <p>
+                        Review the redacted report before sharing. Add your firmware version and audio
+                        state when filing an issue.
+                    </p>
+                    <button data-cmd="report">Preview report</button>
+                    <button data-cmd="issues">Issue forms</button>
+                    <textarea id="report" rows="7" aria-label="Support report"></textarea
+                    ><button id="copy">Copy report</button>
+                </article>
+                <article>
+                    <h2>Latest HID report</h2>
+                    <pre id="packet"></pre>
+                </article>
+            </section>
+            <section id="Settings" hidden>
+                <div class="heading"><h1>Settings</h1></div>
+                <div class="columns">
+                    <article>
+                        <h2>Desktop</h2>
+                        <div id="preferences"></div>
+                        <label class="row"
+                            >Appearance<select id="theme">
+                                <option value="light">Light</option>
+                                <option value="dark">Dark</option>
+                                <option value="auto">System</option>
+                                <option value="contrast">High contrast</option>
+                            </select></label
+                        >
+                        <hr />
+                        <h2>About</h2>
+                        <p id="version"></p>
+                        <details class="credits">
+                            <summary>3D model credits</summary>
+                            <p>
+                                WH-1000XM5 adapted from Sony wh 1000xm5 by Angelica_Andreasson (CC BY
+                                4.0). Other devices use original approximations. See
+                                THIRD_PARTY_NOTICES.txt for sources, modifications and licenses.
+                            </p>
+                        </details>
+                        <p>Unofficial. Not affiliated with Sony.</p>
+                        <button data-cmd="releases">Check releases</button>
+                        <button data-cmd="quit">Quit tracker</button>
+                    </article>
+                    <article>
+                        <h2>Shortcuts</h2>
+                        <label class="row">Recenter · Ctrl + Alt +<select id="key"></select></label>
+                        <p id="warning" role="alert"></p>
+                        <p>Toggle pause with Ctrl + Alt + P.<br />Show or hide with Ctrl + Alt + H.</p>
+                        <label
+                            ><input id="hold" type="checkbox" /> Hold Ctrl + Alt + Space to pause</label
+                        >
+                        <hr />
+                        <h2>Controller · Player 1</h2>
+                        <label class="row">Recenter<select id="padCenter"></select></label
+                        ><label class="row">Pause<select id="padPause"></select></label>
+                        <p>
+                            Uses XInput. Buttons also reach your game. Try the binding on the Home page
+                            or select Off to clear it.
+                        </p>
+                        <div id="bindings"></div>
+                    </article>
+                </div>
+            </section>
+        </main>
+        <div id="mini" hidden>
+            <div class="row"><b id="miniState"></b><button data-cmd="compact">Expand</button></div>
+            <strong id="angles"></strong>
+            <div class="row">
+                <button class="primary" data-cmd="center">Recenter</button
+                ><button id="miniPause" data-cmd="pause">Pause</button>
+            </div>
+        </div>
+        <dialog id="ask">
+            <form method="dialog">
+                <h2 id="question"></h2>
+                <p id="detail"></p>
+                <input id="answer" maxlength="32" aria-label="Profile name" />
+                <div class="row">
+                    <button value="cancel" type="button" id="cancel">Cancel</button
+                    ><button value="ok" class="primary">Confirm</button>
+                </div>
+            </form>
+        </dialog>
+        <div id="toast" role="status" hidden></div>
+        <script>
+            /*SCRIPT*/
+        </script>
+    </body>
+</html>

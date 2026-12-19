@@ -1,11 +1,14 @@
 import SwiftUI
 
+/// The standard Settings window: headset axes plus app-wide preferences.
+/// Profile-specific smoothing and outputs live in the main window.
 struct SettingsView: View {
     @Bindable var tracker: TrackerModel
+    @AppStorage("onboarding.v3.complete") private var onboardingComplete = true
 
     var body: some View {
         Form {
-            Section("Tracking") {
+            Section("Headset axes") {
                 Picker("Axis order", selection: $tracker.axisOrder) {
                     ForEach(["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"], id: \.self) {
                         Text($0)
@@ -16,14 +19,7 @@ struct SettingsView: View {
                     Toggle("Invert Y", isOn: $tracker.invertY)
                     Toggle("Invert Z", isOn: $tracker.invertZ)
                 }
-                Slider(value: $tracker.smoothing, in: 0.01...1.0) {
-                    Text("Smoothing")
-                } minimumValueLabel: {
-                    Text("0.01")
-                } maximumValueLabel: {
-                    Text("1.0")
-                }
-                Text("Smoothing: \(tracker.smoothing.formatted(.number.precision(.fractionLength(2))))")
+                Text("Use Axis Check in the main window to verify changes with a live preview.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -31,21 +27,32 @@ struct SettingsView: View {
             .onChange(of: tracker.invertX) { tracker.applyFilterSettings() }
             .onChange(of: tracker.invertY) { tracker.applyFilterSettings() }
             .onChange(of: tracker.invertZ) { tracker.applyFilterSettings() }
-            .onChange(of: tracker.smoothing) { tracker.applyFilterSettings() }
 
-            Section("Output") {
-                TextField("Base UDP port", value: $tracker.udpPort, format: .number)
-                Text("Port changes apply the next time tracking starts. JSON uses the next port.")
+            Section("Launch") {
+                Toggle("Open at login", isOn: Binding(
+                    get: { tracker.launchAtLogin },
+                    set: { tracker.setLaunchAtLogin($0) }
+                ))
+                if let error = tracker.launchAtLoginError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                Toggle("Start with the window closed (menu bar only)", isOn: $tracker.startMinimized)
+                Toggle("Start tracking on launch", isOn: $tracker.startTrackingOnLaunch)
+                Text("Each setting is independent and can be turned off here at any time.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .onChange(of: tracker.udpPort) { tracker.saveSettings() }
 
-            Section("Open-source license") {
-                ThirdPartyLicensesView()
+            Section("Help") {
+                Button("Show Welcome Guide Again") { onboardingComplete = false }
+                Text("The guide appears the next time the main window opens.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .padding()
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .tint(Theme.mint)
     }
 }

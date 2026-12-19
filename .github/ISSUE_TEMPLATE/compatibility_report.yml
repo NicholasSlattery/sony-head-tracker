@@ -28,14 +28,19 @@ body:
       required: true
 
   - type: input
-    id: windows
+    id: platform
     attributes:
-      label: Windows version
-      description: Run `winver`, or copy the edition and build (e.g. Windows 11 23H2, build 22631.4169).
-      placeholder: "Windows 11 23H2, build 22631"
+      label: Platform and OS version
+      description: Include Windows build, macOS version or Linux distro and kernel.
+      placeholder: "Windows 11 25H2, macOS 15, or Ubuntu 24.04"
     validations:
       required: true
 
+  - type: textarea
+    id: activation
+    attributes:
+      label: Audio state, recovery steps and test duration
+      description: Did music or a silent wake change detection? Include any drift, resets, multipoint devices and steps you tried.
   - type: dropdown
     id: working-path
     attributes:
@@ -46,6 +51,8 @@ body:
         - Normal mode (HID, no repair needed)
         - Repair mode (worked after Repair Tracker / `repair`)
         - Windows Sensor API fallback
+        - macOS IOHID
+        - Linux hidraw
         - None of them worked
     validations:
       required: true
@@ -67,7 +74,7 @@ body:
     id: probe-output
     attributes:
       label: Probe output
-      description: Paste the full output of `sony-head-tracker.exe probe`. This is rendered as code automatically — no backticks needed.
+      description: Paste the relevant probe output after removing device identifiers and personal names.
       render: text
     validations:
       required: true

@@ -1,0 +1,76 @@
+Third-party notices for Sony Head Tracker
+==========================================
+
+This project is licensed under the MIT License (see LICENSE). The notices
+below cover third-party material that informs or is included in this
+distribution. Keep this file in the source tree and in every distributed
+package that contains the 3D preview or the headphone controls (src/headphones_*.cpp,
+include/sony_head_tracker/headphones*.hpp).
+
+------------------------------------------------------------------------------
+1. SonyBridge (formerly SonyHeadphonesClient)
+------------------------------------------------------------------------------
+
+Origin:    https://github.com/AmitRajput-Dev/SonyBridge
+Revision:  d4d1cdb9e6dedaefba0db904a2038a6c0e302a76
+Files consulted: Client/Constants.h, Client/CommandSerializer.cpp,
+           Client/Headphones.cpp, Client/Headphones.h,
+           Client/BluetoothWrapper.cpp,
+           Client/windows/WindowsBluetoothConnector.cpp
+Use:       The headphone control code in this project is an independent,
+           original implementation (new structure, code, UI, copy and tests).
+           Protocol facts documented in the files above (RFCOMM service
+           UUIDs, frame format, opcodes, byte layouts, model quirks and
+           hardware observations) were used as a reference. Out of caution,
+           the original copyright and permission notice is reproduced in
+           full below. No fonts, images, fixtures, build helpers or other
+           assets from that repository are included.
+
+MIT License
+
+Copyright (c) 2020 Nir Harel, Mor Gal, Sem Visscher, jimzrt, guilhermealbm, and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+Windows 3D preview
+------------------------------------------------------------------------------
+
+"Sony wh 1000xm5" by Angelica_Andreasson
+https://sketchfab.com/3d-models/sony-wh-1000xm5-6012e71450874d7594968a607d9fffce
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The original GLB was obtained from the source asset directory of Headset Studio:
+https://github.com/AiwanSpartan/headset-studio/tree/main/assets/models/sony-wh-1000xm5
+The headband, sliders and cushions were simplified, refitted and recolored.
+The outer shells, grilles, trim and other details were rebuilt. The adapted
+mesh in ui/pose-data.js remains available under CC BY 4.0. No endorsement
+by the model author or Sony is implied.
+
+------------------------------------------------------------------------------
+Trademarks
+------------------------------------------------------------------------------
+
+Sony, WH-1000XM4/XM5/XM6, WF-1000XM5, LinkBuds, DSEE, Speak-to-Chat and
+related names are trademarks of Sony Group Corporation or its affiliates.
+They are used only to identify compatible hardware. This project is not
+affiliated with or endorsed by Sony. No Sony artwork or branding is included;
+the headphone window uses system fonts and the Windows "Segoe MDL2 Assets"
+symbol font that ships with Windows.

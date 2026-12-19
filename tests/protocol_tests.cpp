@@ -4,10 +4,22 @@
 #include "test_framework.hpp"
 
 #include "sony_head_tracker/protocol.hpp"
+#include "sony_head_tracker/osc.hpp"
 
 #include <string>
 
 using namespace sony;
+
+TEST(osc_ypr_padded_strings_and_big_endian_float_arguments) {
+    MotionSample s;
+    s.euler={1,-2,0.5};
+    const std::array<unsigned char,28> expected{
+        '/', 'y','p','r',0,0,0,0, ',', 'f','f','f',0,0,0,0,
+        0x3f,0x80,0,0, 0xc0,0,0,0, 0x3f,0,0,0};
+    CHECK(oscYpr(s)==expected);
+    CHECK_NEAR(response(-20,2,3),-34,0);
+    CHECK_NEAR(response(1,1,3),0,0);
+}
 
 static bool contains(const std::string& haystack, const std::string& needle) {
     return haystack.find(needle) != std::string::npos;

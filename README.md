@@ -1,7 +1,7 @@
 # Sony Head Tracker
 
 Use the motion sensors already inside compatible Sony headphones and earbuds as
-a real-time head tracker on Windows or macOS.
+a real-time head tracker on Windows, macOS or Linux.
 
 [![Build](https://github.com/NicholasSlattery/sony-head-tracker/actions/workflows/build.yml/badge.svg)](https://github.com/NicholasSlattery/sony-head-tracker/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/NicholasSlattery/sony-head-tracker)](https://github.com/NicholasSlattery/sony-head-tracker/releases/latest)
@@ -32,6 +32,25 @@ If you arrived searching for **Sony WH-1000XM5 head tracking on Windows**, how t
 other sims, you are in the right place: the WH-1000XM5 is the reference device,
 and the same bridge now works across the wider Sony range.
 
+## v3.0.0 development build
+
+The new Windows dashboard combines live orientation, guided setup, saved
+profiles and drift measurement. The macOS app adds a menu bar controller,
+and the [Linux preview](docs/LINUX.md) includes a GTK desktop app.
+[Headphone controls](docs/HEADPHONE-CONTROLS.md) use a separate Bluetooth
+connection. Available settings depend on model and firmware. The motion sensor
+can work even when the control service is unavailable, and vice versa.
+
+The latest public download may still be v2.2.0. Build this checkout to try v3
+before it is released. See [validation and limitations](docs/V3-VALIDATION.md).
+
+![Windows Home screen showing the Repair Tracker button for a connected headset with a Code 10 sensor](docs/windows-dashboard.png)
+
+**Try demo** lets you explore the [3D direction preview](docs/POSE.md) without
+a sensor. **Front** follows your movements like a mirror. **Above** puts
+straight ahead at the top of the compass. Select the expand icon to see
+a larger preview.
+
 ## What you can do with it
 
 - Use compatible Sony headphones for head tracking in racing and flight
@@ -56,21 +75,16 @@ and the same bridge now works across the wider Sony range.
 
 ### Windows 11
 
-1. Download `sony-head-tracker.exe` from the
+1. Download and extract the Windows x64 ZIP from the
    [latest release](https://github.com/NicholasSlattery/sony-head-tracker/releases/latest)
-   (or [build it yourself](#build), it is one `cl` command).
-2. [Pair your compatible Sony headphones or earbuds](#pair-the-headphones)
-   through Windows 11.
-3. Open the application. It automatically discovers compatible head-tracking
-   sensors, displays live orientation data, and streams tracking output while it
-   is open.
-4. **Starting the app for the first time on a fresh boot? Press Repair Tracker
-   first.** Windows very often pairs a Sony headset but does not create the
-   head-tracker sensor node until something nudges it, so on a cold boot the app
-   frequently shows nothing at first. Press the **Repair Tracker** button and
-   approve the single administrator prompt. This is the normal first step, not a
-   sign that anything is broken, and it is exactly what the button is for. After
-   the app reopens, your headset should appear.
+   or [build locally](#build).
+2. [Pair the headphones](#pair-the-headphones), then run `sony-head-tracker.exe`.
+3. If Bluetooth audio works but motion is missing, select **Repair Tracker**
+   on **Home** and approve the Windows permission prompt. The app stays open
+   while Windows restores the sensor. If you cancel, you can retry on Home.
+   More checks and silent wake are under **Connection**.
+4. Turn, nod and tilt to check all three angles. **Try demo** previews
+   simulated motion without sending UDP until you enable **Send demo**.
 5. For games: in OpenTrack, select **UDP over network** as the input and use
    port `4242`, then press **Start**. See [OpenTrack](#opentrack).
 6. For your own code: read one JSON object per sample from port `4243`. See
@@ -149,6 +163,12 @@ and troubleshooting steps in
 > physical WH-1000XM5 on Windows and a physical ULT WEAR on macOS. Behaviour
 > varies with Sony firmware and the platform Bluetooth stack. This project never
 > spoofs another headset, changes Bluetooth identities, or modifies firmware.
+
+### Linux preview
+
+Run `make` and `make gui` with a C++20 toolchain, Python, GTK 4 and
+libadwaita installed. See the [Linux guide](docs/LINUX.md) for permissions,
+the CLI, Steam/Proton setup and distribution-specific dependencies.
 
 ## Contents
 
@@ -367,13 +387,11 @@ development with C++** in the Visual Studio Installer).
 build.cmd
 ```
 
-`build.cmd` locates the Visual Studio C++ tools automatically. Or build by hand
-from a *x64 Native Tools Command Prompt for VS*:
-
-```bat
-rc /nologo app.rc
-cl /std:c++latest /EHsc /permissive- /utf-8 /O2 /W4 /DUNICODE /D_UNICODE /I include src\*.cpp app.res /Fe:sony-head-tracker.exe
-```
+`build.cmd` locates MSVC and downloads the pinned WebView2 SDK on the first
+build. [The bootstrap script](tools/webview.ps1) verifies its SHA-256 digest.
+The static loader and dashboard resources are linked into the executable.
+The dashboard needs the Microsoft Edge WebView2 Runtime. Run
+`sony-head-tracker.exe classic` for native diagnostics without the web UI.
 
 The code is split into a hardware-independent core under
 [`include/sony_head_tracker/`](include/sony_head_tracker) +
@@ -385,11 +403,7 @@ conversion, and serialisation are all unit-testable without a headset — see
 [`tests/`](tests) and run them with `build-tests.cmd`. A small resource bundle
 ([`app.rc`](app.rc): icon, version info, and the Common Controls manifest) is
 embedded at build time; the icon is generated by
-[`tools/make-icon.ps1`](tools/make-icon.ps1) and committed as `app.ico`. All
-required import libraries are pulled in via `#pragma comment(lib, ...)`, so the
-executable stays dependency-free with no extra linker arguments. The build is
-warning-clean at `/W4`. Every push is built and unit-tested in CI on
-`windows-latest`, and pushing a `v*` tag publishes the exe as a GitHub Release.
+[`tools/make-icon.ps1`](tools/make-icon.ps1) and committed as `app.ico`. Tagged releases package each platform after the CI tests pass.
 See [`.github/workflows/build.yml`](.github/workflows/build.yml).
 
 ## Pair the headphones
@@ -407,7 +421,8 @@ macOS, use [`docs/MACOS.md`](docs/MACOS.md).
 ## Usage
 
 ```text
-sony-head-tracker.exe                 (no args -> diagnostics GUI)
+sony-head-tracker.exe                 (dashboard)
+sony-head-tracker.exe classic         (native diagnostics)
 sony-head-tracker.exe probe [--include-disabled]
 sony-head-tracker.exe dump [--seconds N]
 sony-head-tracker.exe repair
@@ -416,6 +431,8 @@ sony-head-tracker.exe bluetooth-rebind [--name FILTER]   (default: auto-detect)
 sony-head-tracker.exe bluetooth-generic-hid        (run from an elevated prompt)
 sony-head-tracker.exe bridge [--port 4242] [--seconds N]
                              [--axis-map YXZ] [--invert XZ] [--smoothing 0.18]
+                             [--profile NAME] [--osc-port N] [--no-json] [--no-opentrack]
+                             [--gain N] [--dead-zone N] [--private] [--demo --send-demo]
 sony-head-tracker.exe help | version
 ```
 
@@ -433,48 +450,39 @@ sony-head-tracker.exe help | version
 - **`diagnostics`** prints a redacted support bundle (app/Windows version, backend,
   model, HID usage, descriptor, settings, and recent log) with Bluetooth addresses,
   your Windows username, computer name, and device names removed — safe to paste
-  into an issue. The GUI has the same thing under **Tools → Export diagnostics…**.
+  into an issue. The GUI has the same thing under **Diagnostics → Preview report**.
 - **`repair`** is the one-click recovery (see below).
 
 ## The GUI
 
-Launch with no arguments. The window opens in **Simple Mode** by default. Use the
-mode button at the upper right to switch views:
+| Page | What to do |
+| --- | --- |
+| Home | Repair a missing tracker, see live angles, recenter, pause, change profile or response speed and open compact mode. |
+| Headphones | Connect the separate Sony audio controls to see battery, noise control, EQ and supported settings. Changes may persist on the headset. |
+| Calibration | Measure stationary drift, adjust compensation and check the direction of each axis. |
+| Profiles | Manage profiles, tune movement, link an application and review imports. |
+| Outputs | Select OpenTrack, JSON or OSC, configure ports and save an OpenTrack profile. |
+| Connection | Choose a sensor, check Bluetooth services, wake a silent tracker and look up models. |
+| Diagnostics | Compare filtered and unsmoothed yaw, inspect signal health, record a CSV trace or preview a redacted support report. |
+| Settings | Customize shortcuts, controller buttons, login behavior, appearance, privacy and audio cues. |
 
-- **Header band** with the app icon, title, version, an **Unofficial** tag, and a
-  live status line: green *"Tracking <headset>"* while connected, or amber
-  guidance while not. The guidance includes the one that matters most: **if you
-  see nothing, press Repair Tracker (it needs one administrator approval)**. If
-  AirPods are your only paired headphones, it says so and explains why they can't
-  work.
-- **Shared controls** in both modes include **Refresh** (re-enumerate and reconnect), **Repair Tracker**
-  (one-click recovery, marked with the Windows UAC shield because it asks for a
-  single administrator prompt), **Recenter** (set the current pose as forward;
-  global hotkey **Ctrl+Alt+C**), and live axis tuning: axis order, Invert X/Y/Z,
-  and a DPI-aware **Smoothing** slider with its live percentage (defaults to YXZ
-  plus invert X and Z).
-- **Simple Mode** shows concise OpenTrack setup help, large yaw/pitch/roll values,
-  samples per second, packet age, backend, and the live orientation graph. It
-  hides device paths, raw packets, protocol internals, and long logs.
-- **Advanced Mode** adds the device list, **Show all devices**, descriptor and
-  activity details, raw packet and motion readouts, full connection health, and
-  the **Tools** menu for diagnostics and configuration import/export.
-- **Output panel** shows OpenTrack on `UDP 127.0.0.1:4242` and JSON telemetry on
-  `4243`. Simple Mode gives only the setup instruction; Advanced Mode adds the
-  technical destination details.
-- **Live orientation graph**, flicker-free (double-buffered) yaw/pitch/roll with a
-  degree grid and a legend showing the current values in both modes. Visible
-  readouts use fixed-width values and refresh at a comfortable visual rate while
-  every sample is still streamed.
+Windows defaults to **Ctrl+Alt+C** for recenter, **Ctrl+Alt+P** for pause and
+**Ctrl+Alt+H** to show or hide. **Hide to tray** keeps tracking active.
+Click the tray icon to reopen the dashboard, or use the shortcut. Check the
+hidden icons under the arrow by the clock. Right-click the icon for quick
+actions and Quit. Pause stops datagrams while the sensor stays live. Receiver timeout
+behavior varies.
 
-Settings (axis mapping, inversion, smoothing, port, UI mode, and window placement) are saved
-to `%LOCALAPPDATA%\SonyHeadTracker\config.json` and restored on the next launch. If
-the headset drops (sleep, output-device change, phone reconnect), the app
-reconnects on its own with an increasing back-off (1, 2, 5, 10, 30 s); **Refresh**
-or **Tools → Reconnect now** retries immediately.
+To check drift, use **Calibration → Drift calibration**. Let the sensor settle,
+lay the headphones flat and use the 10-second check or a longer measurement.
+Review the direction and strength before applying a correction. A one-time
+shift usually calls for recentering. See [measuring drift](docs/DRIFT.md).
 
-The connected headset's name is shown in the title bar, and the GUI streams to UDP
-`4242` (plus JSON on `4243`) the whole time it is open.
+The dashboard imports the old config into Personal on first launch. It keeps
+profiles and local preferences in `%LOCALAPPDATA%\SonyHeadTracker\desktop.json`
+and a one-time `config-v2.backup.json` if upgrading. Privacy mode suppresses
+names in the motion dashboard and its JSON output. The separate headphone
+picker still identifies the selected device.
 
 ## OpenTrack
 
@@ -485,16 +493,16 @@ Choose **UDP over network** as the input, set its port to `4242`, start
 ## When the sensor won't show up
 
 Windows sometimes pairs the headset but never creates the head-tracker HID node,
-or parks it with Device Manager **Code 10**. This is especially common on a fresh
-boot, which is why **Repair Tracker is the recommended first step when you open the
-app**. The bridge has read-only diagnostics and a targeted, driver-only recovery
-(it never installs a custom kernel driver):
+or parks it with Device Manager **Code 10**. When this happens after a power cycle, keep the headset connected to Bluetooth
+and open **Home**.
 
-1. **Repair Tracker** in the GUI, or `sony-head-tracker.exe repair`. This closes
-   stale instances, auto-detects which paired headset advertises the head tracker,
-   re-enables only that device's standard HID service, binds the failed node to
-   Microsoft's inbox generic HID driver, verifies the `#AndroidHeadTracker#`
-   marker, and reopens.
+1. Select **Repair Tracker** on Home or from the tray, then allow the Windows
+   prompt. The helper checks the same connected headset again. It can restore
+   the Bluetooth HID service and request Microsoft's inbox driver for a matching
+   failed head tracker. The dashboard checks for motion again automatically.
+   If you have several trackers connected, disconnect the others first.
+   The separate command-line recovery tool, `sony-head-tracker.exe repair`,
+   closes and reopens the dashboard.
 2. If `bluetooth-probe` finds the Android descriptor but `probe` doesn't, run
    `bluetooth-rebind`, wait for reconnection, and probe again.
 3. If Device Manager shows the **HID Custom Sensor** with Code 10, open an
@@ -537,11 +545,16 @@ There is no paid version required. Donations are optional and help keep the proj
 
 ## Contributing
 
+See the [v3.0.0 roadmap](docs/ROADMAP.md) for issue priorities,
+hardware tests, and ideas for future releases.
+
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for build, style,
 and PR guidance, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community
 expectations. Notable changes are tracked in [CHANGELOG.md](CHANGELOG.md).
 
 ## Acknowledgements
+
+Thanks to [melcodesdev](https://github.com/NicholasSlattery/sony-head-tracker/pull/22) for the Linux port, [Dkx](https://github.com/NicholasSlattery/sony-head-tracker/pull/19) for axis regression tests and [GuikiPT](https://github.com/NicholasSlattery/sony-head-tracker/pull/25) for the reference-frame fix. See [third-party notices](THIRD_PARTY_NOTICES.txt) for redistribution terms.
 
 Huge thanks to [Hank0101Chen](https://github.com/Hank0101Chen) for contributing
 the native macOS support — the IOHID backend, the SwiftUI application, the

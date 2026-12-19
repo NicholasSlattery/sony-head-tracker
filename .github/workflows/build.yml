@@ -12,6 +12,34 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    name: Build and test Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Install optional controls dependencies
+        run: sudo apt-get update && sudo apt-get install -y libbluetooth-dev libglib2.0-dev
+      - name: Build and test
+        run: |
+          cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/linux --parallel
+          ctest --test-dir build/linux --output-on-failure
+          build/linux/sony-headphones --help
+          python3 -m py_compile gui/sony_head_tracker_gui.py
+      - name: Package Linux x64 preview
+        run: |
+          mkdir -p build/package
+          make install BUILD=build/linux DESTDIR="$PWD/build/package" PREFIX=/usr
+          install -m 755 build/linux/sony-headphones build/package/usr/bin/
+          cp LICENSE THIRD_PARTY_NOTICES.txt README.md CHANGELOG.md build/package/
+          cp -R docs build/package/
+          cp docs/LINUX.md docs/PROTOCOL.md build/package/
+          tar -czf sony-head-tracker-linux-x64.tar.gz -C build/package .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sony-head-tracker-linux
+          path: sony-head-tracker-linux-x64.tar.gz
+
   macos-core:
     name: Build & test core (macOS)
     runs-on: macos-latest
@@ -30,7 +58,7 @@ jobs:
         run: ctest --test-dir build/macos --output-on-failure
 
       - name: Build macOS CLI
-        run: cmake --build build/macos --target sony-head-tracker-macos --parallel
+        run: cmake --build build/macos --target sony-head-tracker-macos sony-headphones --parallel
 
       - name: Build macOS app without signing
         run: >-
@@ -71,7 +99,7 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 
       - name: Build macOS CLI
-        run: cmake --build build/macos-dist --target sony-head-tracker-macos --parallel
+        run: cmake --build build/macos-dist --target sony-head-tracker-macos sony-headphones --parallel
 
       - name: Verify the tag matches the CLI version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -92,6 +120,13 @@ jobs:
           ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO
           CODE_SIGNING_ALLOWED=NO build
 
+      - name: Include the headphone companion and notices
+        run: |
+          contents=build/DerivedData-dist/Build/Products/Release/SonyHeadTracker.app/Contents
+          mkdir -p "$contents/Helpers" "$contents/Resources"
+          install -m 755 build/macos-dist/sony-headphones "$contents/Helpers/sony-headphones"
+          cp THIRD_PARTY_NOTICES.txt "$contents/Resources/"
+
       - name: Ad-hoc sign the app
         run: codesign --force --deep --sign - build/DerivedData-dist/Build/Products/Release/SonyHeadTracker.app
 
@@ -101,9 +136,9 @@ jobs:
           stage="sony-head-tracker-v${version}-macos-universal"
           mkdir -p "$stage/docs"
           ditto build/DerivedData-dist/Build/Products/Release/SonyHeadTracker.app "$stage/SonyHeadTracker.app"
-          cp build/macos-dist/sony-head-tracker-macos "$stage/"
+          cp build/macos-dist/sony-head-tracker-macos build/macos-dist/sony-headphones THIRD_PARTY_NOTICES.txt "$stage/"
           cp README.md LICENSE CHANGELOG.md extras/opentrack-sony-head-tracker.ini "$stage/"
-          cp docs/MACOS.md docs/PROTOCOL.md "$stage/docs/"
+          cp -R docs/. "$stage/docs/"
           # ditto preserves the .app bundle structure, symlinks, and permissions.
           ditto -c -k --keepParent "$stage" "$stage.zip"
           shasum -a 256 "$stage.zip"
@@ -140,21 +175,38 @@ jobs:
           call build-tests.cmd
           if errorlevel 1 exit /b 1
 
+      - name: Check output routing and CLI
+        run: |
+          python tests/windows_udp.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node --check ui/dashboard.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node --check ui/sound.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node tests/pose.cjs
+
       - name: Upload binary
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sony-head-tracker
-          path: sony-head-tracker.exe
+          path: |
+            sony-head-tracker.exe
+            THIRD_PARTY_NOTICES.txt
+            build/webview/LICENSE.txt
+            build/webview/NOTICE.txt
           if-no-files-found: error
 
   release:
     name: Release
-    needs: [build, macos-core, macos-sanitizers, macos-package]
+    needs: [build, linux, macos-core, macos-sanitizers, macos-package]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
+    # The Azure federated credential trusts this repository's `release`
+    # environment only, so the OIDC subject matches only when the job declares it.
+    environment: release
     permissions:
       contents: write        # create the GitHub Release and upload assets
-      id-token: write        # OIDC token for build-provenance attestation
+      id-token: write        # OIDC token for Azure Artifact Signing and build-provenance attestation
       attestations: write    # write the attestation
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -164,6 +216,11 @@ jobs:
         with:
           name: sony-head-tracker
           path: dist-bin
+
+      - name: Download Linux package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sony-head-tracker-linux
 
       - name: Download macOS package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -184,6 +241,51 @@ jobs:
             exit 1
           }
 
+      # Azure Artifact Signing: a publicly trusted Authenticode signature with no
+      # private key in the repository or on the runner. A release is never
+      # published unsigned: a missing variable fails the job.
+      - name: Check signing configuration
+        shell: pwsh
+        run: |
+          $missing = @('AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID','AZURE_SIGNING_ENDPOINT','AZURE_SIGNING_ACCOUNT','AZURE_SIGNING_PROFILE') |
+            Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
+          if ($missing) { Write-Error "Missing repository variables for code signing: $($missing -join ', ')"; exit 1 }
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+
+      - name: Sign in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign the Windows executable
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist-bin\sony-head-tracker.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Sony Head Tracker
+          description-url: https://github.com/${{ github.repository }}
+
+      - name: Verify the signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature .\dist-bin\sony-head-tracker.exe
+          Write-Host "status=$($sig.Status) signer=$($sig.SignerCertificate.Subject) timestamp=$($sig.TimeStamperCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { Write-Error "Executable signature is not valid: $($sig.StatusMessage)"; exit 1 }
+          if (-not $sig.TimeStamperCertificate) { Write-Error "Executable signature has no timestamp"; exit 1 }
+
       - name: Assemble release package
         shell: pwsh
         run: |
@@ -191,7 +293,9 @@ jobs:
           $stage = "sony-head-tracker-v$ver-windows-x64"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item .\dist-bin\sony-head-tracker.exe $stage\
-          Copy-Item README.md, LICENSE, CHANGELOG.md, docs\PROTOCOL.md, extras\opentrack-sony-head-tracker.ini $stage\
+          Copy-Item README.md, LICENSE, CHANGELOG.md, THIRD_PARTY_NOTICES.txt, extras\opentrack-sony-head-tracker.ini $stage\
+          Copy-Item docs $stage\docs -Recurse
+          Copy-Item dist-bin\build\webview $stage\WebView2 -Recurse
           $zip = "$stage.zip"
           Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
           $macZipItem = Get-ChildItem dist-macos\sony-head-tracker-v*-macos-universal.zip | Select-Object -First 1
@@ -200,8 +304,9 @@ jobs:
           $macZip = $macZipItem.Name
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           $macHash = (Get-FileHash $macZip -Algorithm SHA256).Hash.ToLower()
+          $linuxHash = (Get-FileHash sony-head-tracker-linux-x64.tar.gz -Algorithm SHA256).Hash.ToLower()
           # Write LF (not CRLF) so `sha256sum -c` works cross-platform.
-          [System.IO.File]::WriteAllText((Join-Path $PWD 'SHA256SUMS.txt'), "$hash  $zip`n$macHash  $macZip`n")
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'SHA256SUMS.txt'), "$hash  $zip`n$macHash  $macZip`n$linuxHash  sony-head-tracker-linux-x64.tar.gz`n")
           Get-Content SHA256SUMS.txt
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
           "MACZIP=$macZip" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -212,6 +317,7 @@ jobs:
           subject-path: |
             ${{ env.ZIP }}
             ${{ env.MACZIP }}
+            sony-head-tracker-linux-x64.tar.gz
 
       - name: Publish release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
@@ -219,15 +325,17 @@ jobs:
           files: |
             ${{ env.ZIP }}
             ${{ env.MACZIP }}
+            sony-head-tracker-linux-x64.tar.gz
             SHA256SUMS.txt
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
-            Windows x64 and macOS builds of Sony Head Tracker (unofficial).
+            Windows x64, Linux x64 preview and macOS builds of Sony Head Tracker (unofficial).
 
-            **Windows package** `${{ env.ZIP }}` — executable, README, LICENSE, `PROTOCOL.md`, and a sample OpenTrack profile.
+            **Windows package** `${{ env.ZIP }}` — Authenticode-signed executable, README, LICENSE, `PROTOCOL.md`, and a sample OpenTrack profile.
+            **Linux preview** `sony-head-tracker-linux-x64.tar.gz` includes the hidraw bridge, GTK client, optional Sony companion and udev rule.
             **macOS package** `${{ env.MACZIP }}` — universal (Apple Silicon + Intel) SwiftUI app and command-line bridge for macOS 14+, with docs. The app is ad-hoc signed and not notarized: right-click it and choose **Open** on first launch, or allow it under **System Settings > Privacy & Security**. Setup and permissions are covered in the bundled `docs/MACOS.md`.
-            **Verify** downloads against `SHA256SUMS.txt`. Both archives carry signed build-provenance attestations:
+            **Verify** downloads against `SHA256SUMS.txt`. All archives carry signed build-provenance attestations:
             `gh attestation verify <zip> --repo ${{ github.repository }}`
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) for behaviour changes. Auto-generated commit notes follow.

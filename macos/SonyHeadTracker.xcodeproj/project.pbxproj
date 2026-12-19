@@ -7,6 +7,22 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		35A0019BCC3823CD268EF0A5 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 881453AC5C0212F4F3132131 /* Theme.swift */; };
+		44C4CFFF8EBA82F8C1E95167 /* Profiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F330925DEFA7233FA1FD12 /* Profiles.swift */; };
+		F79CE58F20C63575CB9927B1 /* DriftAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E951FC329C0F4B4DF626E195 /* DriftAnalyzer.swift */; };
+		67707D1AF852E1B66FAFE9BB /* HotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 762592762ADA60BCE2DD89E7 /* HotKeyManager.swift */; };
+		67387580D18CEDF2DBA04ADA /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F484F15624DBA2BD3DE8D617 /* DashboardView.swift */; };
+		C996F23D67CE443283FD89E3 /* AxisCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174EB78BBA4FC19AC4C49D2F /* AxisCheckView.swift */; };
+		8EB13D823FF7D55D0A5C1A57 /* DriftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 874D2EE4BDA63FF71D83E35F /* DriftView.swift */; };
+		49BF1202F91381AD824EC570 /* OutputsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BC6F9795D69B81964B20437 /* OutputsView.swift */; };
+		2ABD12F78B0ADAD68ED0E52B /* ProfilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92013152B7E73179924628DA /* ProfilesView.swift */; };
+		B49F36CA8CA08CC8FF7B35C9 /* ShortcutsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81C5EE967E4B2D466B53BB9 /* ShortcutsView.swift */; };
+		3AE184332D3A623F34DD8C67 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2828114736CC60CC33DC64FB /* OnboardingView.swift */; };
+		A1C0DE0000000000000000B1 /* HeadphonesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000F1 /* HeadphonesModel.swift */; };
+		A1C0DE0000000000000000B2 /* HeadphonesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000F2 /* HeadphonesView.swift */; };
+		D11D661AEF3C5A9BCCFF6DDA /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE67F3D7181179DCFF7AD459 /* MenuBarView.swift */; };
+		DD1814C7F1F87D40EDC4CB58 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 88C0DA254776825BF2640B06 /* Carbon.framework */; };
+		6318AF77EF6D889847CDEF9C /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AD51360428D8946DE98D8EDF /* ServiceManagement.framework */; };
 		03596DCC34136684D5CB4A84 /* logger_macos.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0BAD2732D11F1AE2FF4EFC15 /* logger_macos.cpp */; };
 		081E8AD5523E266E16B5828D /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DB7304492BEA2C9800502C22 /* CoreGraphics.framework */; };
 		0959063305D822A6F1843FD0 /* sony-head-tracker-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E350879E0DE9F9CCD9512BD /* sony-head-tracker-LICENSE.txt */; };
@@ -43,6 +59,22 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		881453AC5C0212F4F3132131 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		65F330925DEFA7233FA1FD12 /* Profiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profiles.swift; sourceTree = "<group>"; };
+		E951FC329C0F4B4DF626E195 /* DriftAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftAnalyzer.swift; sourceTree = "<group>"; };
+		762592762ADA60BCE2DD89E7 /* HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyManager.swift; sourceTree = "<group>"; };
+		F484F15624DBA2BD3DE8D617 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		174EB78BBA4FC19AC4C49D2F /* AxisCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AxisCheckView.swift; sourceTree = "<group>"; };
+		874D2EE4BDA63FF71D83E35F /* DriftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftView.swift; sourceTree = "<group>"; };
+		0BC6F9795D69B81964B20437 /* OutputsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputsView.swift; sourceTree = "<group>"; };
+		92013152B7E73179924628DA /* ProfilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilesView.swift; sourceTree = "<group>"; };
+		F81C5EE967E4B2D466B53BB9 /* ShortcutsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsView.swift; sourceTree = "<group>"; };
+		2828114736CC60CC33DC64FB /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		A1C0DE0000000000000000F1 /* HeadphonesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadphonesModel.swift; sourceTree = "<group>"; };
+		A1C0DE0000000000000000F2 /* HeadphonesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadphonesView.swift; sourceTree = "<group>"; };
+		FE67F3D7181179DCFF7AD459 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		88C0DA254776825BF2640B06 /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
+		AD51360428D8946DE98D8EDF /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
 		077319700403B822B8DB2AE0 /* math.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = math.cpp; sourceTree = "<group>"; };
 		0B9159787B5CFAB48E69DEE7 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		0BAD2732D11F1AE2FF4EFC15 /* logger_macos.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = logger_macos.cpp; sourceTree = "<group>"; };
@@ -87,6 +119,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				436FBCD56024260E308BE1FD /* ApplicationServices.framework in Frameworks */,
+				6318AF77EF6D889847CDEF9C /* ServiceManagement.framework in Frameworks */,
+				DD1814C7F1F87D40EDC4CB58 /* Carbon.framework in Frameworks */,
 				ED496D6D9E310E4C156BC992 /* AudioToolbox.framework in Frameworks */,
 				8EA17421A35AF95415C58558 /* AudioUnit.framework in Frameworks */,
 				CF7BD8092ABC63A9A444B050 /* CoreAudio.framework in Frameworks */,
@@ -140,6 +174,8 @@
 			isa = PBXGroup;
 			children = (
 				506A672646D0CB67100CC980 /* ApplicationServices.framework */,
+				AD51360428D8946DE98D8EDF /* ServiceManagement.framework */,
+				88C0DA254776825BF2640B06 /* Carbon.framework */,
 				3191103EC508B2981515C6F0 /* AudioToolbox.framework */,
 				CA69B4B0E56B92A4B43B0A57 /* AudioUnit.framework */,
 				64680560E8318135696DA8DB /* CoreAudio.framework */,
@@ -204,6 +240,20 @@
 				660B695BC8FC1213EE604D00 /* TelemetryGraphView.swift */,
 				755A30628F3220CAF8A88E9E /* ThirdPartyLicensesView.swift */,
 				C80C44B2C03987C9BCDBF11C /* TrackerModel.swift */,
+				881453AC5C0212F4F3132131 /* Theme.swift */,
+				65F330925DEFA7233FA1FD12 /* Profiles.swift */,
+				E951FC329C0F4B4DF626E195 /* DriftAnalyzer.swift */,
+				762592762ADA60BCE2DD89E7 /* HotKeyManager.swift */,
+				F484F15624DBA2BD3DE8D617 /* DashboardView.swift */,
+				174EB78BBA4FC19AC4C49D2F /* AxisCheckView.swift */,
+				874D2EE4BDA63FF71D83E35F /* DriftView.swift */,
+				0BC6F9795D69B81964B20437 /* OutputsView.swift */,
+				92013152B7E73179924628DA /* ProfilesView.swift */,
+				F81C5EE967E4B2D466B53BB9 /* ShortcutsView.swift */,
+				2828114736CC60CC33DC64FB /* OnboardingView.swift */,
+				A1C0DE0000000000000000F1 /* HeadphonesModel.swift */,
+				A1C0DE0000000000000000F2 /* HeadphonesView.swift */,
+				FE67F3D7181179DCFF7AD459 /* MenuBarView.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -289,6 +339,20 @@
 				BCAA55F6DC4DF4E9E1DDC62D /* TelemetryGraphView.swift in Sources */,
 				94320DF0303172B266164C2D /* ThirdPartyLicensesView.swift in Sources */,
 				6D725E5FC929794D20F8BDD1 /* TrackerModel.swift in Sources */,
+				35A0019BCC3823CD268EF0A5 /* Theme.swift in Sources */,
+				44C4CFFF8EBA82F8C1E95167 /* Profiles.swift in Sources */,
+				F79CE58F20C63575CB9927B1 /* DriftAnalyzer.swift in Sources */,
+				67707D1AF852E1B66FAFE9BB /* HotKeyManager.swift in Sources */,
+				67387580D18CEDF2DBA04ADA /* DashboardView.swift in Sources */,
+				C996F23D67CE443283FD89E3 /* AxisCheckView.swift in Sources */,
+				8EB13D823FF7D55D0A5C1A57 /* DriftView.swift in Sources */,
+				49BF1202F91381AD824EC570 /* OutputsView.swift in Sources */,
+				2ABD12F78B0ADAD68ED0E52B /* ProfilesView.swift in Sources */,
+				B49F36CA8CA08CC8FF7B35C9 /* ShortcutsView.swift in Sources */,
+				3AE184332D3A623F34DD8C67 /* OnboardingView.swift in Sources */,
+				A1C0DE0000000000000000B1 /* HeadphonesModel.swift in Sources */,
+				A1C0DE0000000000000000B2 /* HeadphonesView.swift in Sources */,
+				D11D661AEF3C5A9BCCFF6DDA /* MenuBarView.swift in Sources */,
 				8E6C4D11BD5D15DF18D34BEB /* app_config.cpp in Sources */,
 				3977F6F65634D6A75BEBCF7E /* app_config_store_macos.cpp in Sources */,
 				963E53FE2F8246AA21D801AC /* audio_wake_macos.cpp in Sources */,
@@ -329,7 +393,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 3.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.NicholasSlattery.SonyHeadTracker;
 				PRODUCT_NAME = SonyHeadTracker;
 				SDKROOT = macosx;
@@ -359,7 +423,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 3.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.NicholasSlattery.SonyHeadTracker;
 				PRODUCT_NAME = SonyHeadTracker;
 				SDKROOT = macosx;

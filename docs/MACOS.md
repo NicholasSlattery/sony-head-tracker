@@ -155,7 +155,9 @@ sony-head-tracker-macos dump [--seconds N]
 sony-head-tracker-macos bridge [--port 4242] [--seconds N]
                                 [--axis-map YXZ]
                                 [--invert XZ]
-                                [--smoothing 0.18]
+                                [--smoothing 0.18] [--private]
+                                [--osc-port P] [--no-opentrack] [--no-json]
+                                [--gain G] [--dead-zone D] [--yaw-drift RATE]
 sony-head-tracker-macos help | version
 ```
 
@@ -165,6 +167,12 @@ streams full-rate data to OpenTrack on UDP `127.0.0.1:4242` and version 2 JSON o
 UDP `127.0.0.1:4243` by default. The binary OpenTrack packet remains exactly six
 little-endian doubles `(x, y, z, yaw, pitch, roll)`, with translation set to
 zero. Send `SIGUSR1` to recenter the running CLI process.
+Send `SIGUSR2` to toggle pause. See [wire format](PROTOCOL.md) for the
+optional OSC output and OpenTrack response controls.
+
+CMake also builds the experimental [headphone controls](HEADPHONE-CONTROLS.md)
+as `build/macos/sony-headphones`. The Headphones tab and menu bar use the same helper.
+The tracker app does not require a control connection.
 
 ## Build and run the SwiftUI app
 
@@ -191,6 +199,25 @@ settings, and a classified last error without including a Bluetooth address or
 personalized device name. Hardware callbacks are copied to value types and delivered to the
 MainActor; UDP continues at the headset's full rate while visible UI updates are
 limited to about 30 Hz.
+
+### Desktop controls in v3
+
+For [drift calibration](DRIFT.md), use Drift and leave the headset still.
+The observed signed rate and strength live in UserDefaults. The correction
+applies across profiles. Use Reset when changing headsets.
+
+Complete onboarding and open the connection check if the sensor is missing.
+Use the permission shortcut, recheck access and relaunch if prompted. The axis
+check previews changes before saving. With the headset still, use the timed
+drift test and watch for interruptions. Set the output ports and switches in
+Outputs. Profiles recall response and routing while keeping axis mapping shared.
+
+Closing the window leaves tracking active in the menu bar. From there, check
+angles, switch profiles, recenter, pause or quit. The default global shortcuts
+are Control–Option–C and Control–Option–P. Edit them in Shortcuts if another app
+has registered a key. Pause supports hold and toggle modes. Settings includes
+login, start minimized, optional cues and a way to reopen onboarding. The app
+stores these preferences and profiles in UserDefaults.
 
 ## ULT WEAR and silent A2DP activation
 
@@ -254,10 +281,10 @@ the retry immediately instead of waiting for the remaining backoff interval.
 | HID access | SetupAPI, HidD/HidP, Sensor API fallback | IOHIDManager, IOHIDDevice, CFRunLoop |
 | UDP | Winsock | POSIX/BSD sockets |
 | Bluetooth recovery | SetupAPI/device rebind and generic HID repair | Address-scoped public IOBluetooth connection/SDP refresh |
-| UI | Win32/GDI | SwiftUI using a narrow C ABI over the C++ engine |
+| UI | WebView2 dashboard and Win32 panels | SwiftUI using a narrow C ABI over the C++ engine |
 | Configuration path | `%LOCALAPPDATA%` | `~/Library/Application Support/SonyHeadTracker/` |
 | Permissions | Windows device/UAC flow | Input Monitoring plus Bluetooth usage description |
-| ULT WEAR activation | Normal Windows audio/device behavior | Session-lifetime silent Core Audio A2DP keepalive |
+| ULT WEAR activation | Optional two-second silent wake | Session-lifetime silent Core Audio A2DP keepalive |
 
 The Windows-only `repair`, `bluetooth-rebind`, `bluetooth-generic-hid`, Sensor
 API fallback, Win32 GUI, and executable resources are not presented as macOS

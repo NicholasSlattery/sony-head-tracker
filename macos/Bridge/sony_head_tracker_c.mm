@@ -117,6 +117,14 @@ struct SHTHandle {
     sony::CancellationFlag stop;
     std::atomic_bool running{};
     std::atomic_bool recenterRequested{};
+    std::atomic_bool paused{};
+    std::atomic_bool outputsDirty{true};
+    std::atomic_bool openTrackEnabled{true};
+    std::atomic_bool jsonEnabled{true};
+    std::atomic<std::uint16_t> oscPort{};
+    std::atomic<double> gain{1.0}, deadZone{0.0};
+    std::atomic<double> yawDrift{0.0};
+    std::atomic<std::uint16_t> basePort{4242};
     SHTSampleCallback sampleCallback{};
     SHTStatusCallback statusCallback{};
     void* callbackContext{};
@@ -164,6 +172,13 @@ void notifyStatus(SHTHandle& handle, SHTStatus status, std::string message) noex
     }
 }
 
+// Runs only on the engine thread, which owns the UdpOutput while streaming.
+void applyOutputs(SHTHandle& handle) {
+    handle.udp.setResponse(handle.gain.load(), handle.deadZone.load());
+    handle.udp.setOutputs(handle.openTrackEnabled.load(), handle.jsonEnabled.load());
+    if (!handle.udp.setOscPort(handle.oscPort.load())) handle.udp.setOscPort(0);
+}
+
 void deliverSample(SHTHandle& handle, sony::MotionSample sample,
                    std::atomic_bool& firstSampleReported,
                    std::wstring_view productName) {
@@ -173,7 +188,9 @@ void deliverSample(SHTHandle& handle, sony::MotionSample sample,
         if (handle.recenterRequested.exchange(false)) handle.filter.recenter();
         filtered = handle.filter.process(std::move(sample));
     }
-    handle.udp.send(filtered);
+    if (handle.outputsDirty.exchange(false)) applyOutputs(handle);
+    const bool paused = handle.paused.load();
+    if (!paused) handle.udp.send(filtered);
     {
         std::lock_guard lock(handle.diagnosticsMutex);
         handle.lastSampleAt = std::chrono::steady_clock::now();
@@ -190,7 +207,8 @@ void deliverSample(SHTHandle& handle, sony::MotionSample sample,
         return;
     }
     handle.lastUiCallback = now;
-    const auto output = makeCsample(filtered);
+    auto output = makeCsample(filtered);
+    output.paused = paused;
     try {
         handle.sampleCallback(&output, handle.callbackContext);
     } catch (...) {
@@ -258,12 +276,17 @@ void runEngine(SHTHandle& handle, const sony::CancellationFlag& stop,
             handle.running = false;
             return;
         }
+        // A previous session's OSC port may collide with a new base port; clear
+        // it before opening and re-apply the validated outputs afterwards.
+        handle.udp.setOscPort(0);
         if (!handle.udp.open("127.0.0.1", basePort)) {
             notifyStatus(handle, SHT_STATUS_UDP_ERROR,
                          "Could not open loopback UDP output; choose another base port");
             handle.running = false;
             return;
         }
+        applyOutputs(handle);
+        handle.outputsDirty = false;
         std::wstring trackedAddress = sony::loadLastVerifiedBluetoothAddress();
         std::wstring trackedProduct;
         std::size_t availabilityBackoffIndex{};
@@ -524,7 +547,10 @@ extern "C" bool sht_start(SHTHandle *handle,
             completedWorker.join();
             lock.lock();
         }
+        const auto osc = handle->oscPort.load();
+        if (osc != 0 && (osc == base_port || osc == base_port + 1)) return false;
         if (handle->running.exchange(true)) return false;
+        handle->basePort = base_port;
         handle->sampleCallback = sample_callback;
         handle->statusCallback = status_callback;
         handle->callbackContext = context;
@@ -563,6 +589,40 @@ extern "C" void sht_recenter(SHTHandle *handle) {
     }
 }
 
+extern "C" void sht_set_paused(SHTHandle *handle, bool paused) {
+    if (!handle) return;
+    handle->paused = paused;
+}
+
+extern "C" bool sht_is_paused(SHTHandle *handle) {
+    return handle && handle->paused.load();
+}
+
+extern "C" bool sht_set_response(SHTHandle *handle, double gain, double dead_zone) {
+    if (!handle || !(gain>=0.1 && gain<=5 && dead_zone>=0 && dead_zone<=20)) return false;
+    handle->gain=gain;
+    handle->deadZone=dead_zone;
+    handle->outputsDirty=true;
+    return true;
+}
+
+extern "C" bool sht_set_outputs(SHTHandle *handle, bool open_track, bool json,
+                                uint16_t osc_port) {
+    if (!handle || osc_port == UINT16_MAX) return false;
+    // While stopped the next base port is unknown; sht_start re-validates.
+    const auto base = handle->basePort.load();
+    if (handle->running && osc_port != 0 && (osc_port == base || osc_port == base + 1)) return false;
+    handle->openTrackEnabled = open_track;
+    handle->jsonEnabled = json;
+    handle->oscPort = osc_port;
+    handle->outputsDirty = true;
+    return true;
+}
+
+extern "C" uint64_t sht_packets_sent(SHTHandle *handle) {
+    return handle ? handle->udp.packetsSent() : 0;
+}
+
 extern "C" void sht_set_filter(SHTHandle *handle,
                                 double smoothing,
                                 const unsigned axis_source[3],
@@ -576,6 +636,7 @@ extern "C" void sht_set_filter(SHTHandle *handle,
             config.axes.sign[index] = axis_sign[index];
         }
         std::lock_guard lock(handle->filterMutex);
+        config.yawDriftDegreesPerMinute = handle->yawDrift.load();
         handle->filter.setConfig(config);
         {
             std::lock_guard diagnosticsLock(handle->diagnosticsMutex);
@@ -583,6 +644,33 @@ extern "C" void sht_set_filter(SHTHandle *handle,
         }
     } catch (...) {
     }
+}
+
+extern "C" bool sht_set_yaw_drift(SHTHandle *handle, double degrees_per_minute) {
+    if (!handle || !std::isfinite(degrees_per_minute)) return false;
+    try {
+        const auto value = std::clamp(degrees_per_minute, -5.0, 5.0);
+        std::lock_guard lock(handle->filterMutex);
+        handle->yawDrift.store(value);
+        sony::FilterConfig config;
+        {
+            std::lock_guard diagnosticsLock(handle->diagnosticsMutex);
+            config = handle->diagnosticFilter;
+        }
+        config.yawDriftDegreesPerMinute = value;
+        handle->filter.setConfig(config);
+        {
+            std::lock_guard diagnosticsLock(handle->diagnosticsMutex);
+            handle->diagnosticFilter = config;
+        }
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+extern "C" double sht_get_yaw_drift(SHTHandle *handle) {
+    return handle ? handle->yawDrift.load() : 0.0;
 }
 
 extern "C" size_t sht_get_diagnostics(SHTHandle *handle,
@@ -658,7 +746,8 @@ extern "C" size_t sht_get_diagnostics(SHTHandle *handle,
             "Elements: input={} feature={} report-bytes={}/{}\n"
             "Feature read-back: {}\nPacket rate: {:.1f} pps\nSample age: {:.1f} ms\n"
             "UDP: 127.0.0.1:{} / {} packets\nReconnect attempts: {}\n"
-            "Settings: {}{} {}{} {}{}, smoothing={:.2f}, base-port={}\n"
+            "Settings: {}{} {}{} {}{}, smoothing={:.2f}, yaw-drift={:+.2f} deg/min, base-port={}\n"
+            "Outputs: OpenTrack={} JSON={} OSC={} paused={}\n"
             "Last error: {} / {}\n",
             utf8(sony::kVersion), osVersion, architecture, access, candidates,
             marker, inputElements, featureElements, inputBytes, featureBytes,
@@ -667,7 +756,12 @@ extern "C" size_t sht_get_diagnostics(SHTHandle *handle,
             signText(filter.axes.sign[0]), axisText(filter.axes.source[0]),
             signText(filter.axes.sign[1]), axisText(filter.axes.source[1]),
             signText(filter.axes.sign[2]), axisText(filter.axes.source[2]),
-            filter.smoothing, port, category, error);
+            filter.smoothing, filter.yawDriftDegreesPerMinute, port,
+            handle->openTrackEnabled.load() ? "on" : "off",
+            handle->jsonEnabled.load() ? "on" : "off",
+            handle->oscPort.load() != 0 ? std::to_string(handle->oscPort.load()) : std::string("off"),
+            handle->paused.load() ? "yes" : "no",
+            category, error);
         const auto required = diagnostics.size() + 1;
         if (buffer && capacity != 0) {
             const auto count = std::min(diagnostics.size(), capacity - 1);

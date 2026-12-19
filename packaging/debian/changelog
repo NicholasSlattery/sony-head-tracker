@@ -1,0 +1,11 @@
+sony-head-tracker (3.0.0-1) UNRELEASED; urgency=medium
+
+  * Integrate the Linux tracker and GTK app with v3.
+
+ -- Sony Head Tracker contributors <NicholasSlattery@users.noreply.github.com>  Fri, 18 Dec 2026 00:00:00 +0000
+
+sony-head-tracker (2.2.0-1) unstable; urgency=medium
+
+  * Initial Linux packaging (CLI + GTK app).
+
+ -- melcodesdev <melcodesdev@users.noreply.github.com>  Mon, 13 Jul 2026 00:00:00 +0000

@@ -64,6 +64,8 @@ struct FilterConfig {
     // the mapping that yields correct head tracking on the WH-1000XM5. Overridable
     // via the CLI (--axis-map / --invert) and the GUI controls.
     AxisMapping axes{{1u, 0u, 2u}, {-1.0, 1.0, -1.0}};
+    // Signed measured drift in mapped yaw. Zero preserves native tracking.
+    double yawDriftDegreesPerMinute{};
 };
 
 } // namespace sony

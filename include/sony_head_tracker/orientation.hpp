@@ -14,6 +14,7 @@ public:
     explicit OrientationFilter(FilterConfig config = {});
     MotionSample process(MotionSample sample);
     void recenter();
+    double yawBeforeManualCorrection() const { return originalYaw_; }
     void setConfig(FilterConfig config);
 
 private:
@@ -21,11 +22,14 @@ private:
     Quaternion filtered_{};
     Quaternion center_{};
     Quaternion drift_{};
+    double yawOffsetDegrees_{}, originalYaw_{};
     Vec3 gyroBias_{};
     Vec3 integratedDrift_{};
     Quaternion latestRaw_{};
     bool initialized_{};
     bool recenterPending_{};
+    std::uint8_t lastResetCounter_{};
+    bool haveResetCounter_{};
     std::chrono::steady_clock::time_point last_{};
 };
 

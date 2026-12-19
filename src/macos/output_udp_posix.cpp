@@ -2,6 +2,7 @@
 // POSIX UDP transport for the OpenTrack + JSON loopback datagrams.
 #include "sony_head_tracker/output_udp.hpp"
 
+#include "sony_head_tracker/osc.hpp"
 #include "sony_head_tracker/protocol.hpp"
 
 #include <arpa/inet.h>
@@ -69,6 +70,7 @@ struct UdpOutput::Context {
     std::string deviceJson{"null"};
     std::string jsonBuffer;
     std::atomic_uint64_t packetsSent{};
+    std::atomic_uint64_t sendErrors{};
     std::uint16_t port{};
 };
 
@@ -77,8 +79,10 @@ UdpOutput::UdpOutput() : context_(std::make_unique<Context>()) {}
 UdpOutput::~UdpOutput() { close(); }
 
 bool UdpOutput::open(std::string host, std::uint16_t port) {
-    close();
     if (port == 0 || port == 65535) return false;
+    // Reject an OpenTrack/JSON pair that would land on the configured OSC port.
+    if (oscPort_ != 0 && (port == oscPort_ || static_cast<std::uint32_t>(port) + 1 == oscPort_)) return false;
+    close();
     context_->socket = ::socket(AF_INET, SOCK_DGRAM, 0);
     if (context_->socket < 0) return false;
     context_->destination = {};
@@ -100,15 +104,44 @@ void UdpOutput::setDeviceLabel(std::wstring_view name) {
 
 void UdpOutput::send(const MotionSample& sample) {
     if (context_->socket < 0) return;
-    const auto openTrack = toOpenTrackPose(sample);
-    sendto(context_->socket, openTrack.data(), openTrack.size() * sizeof(double), 0,
-           reinterpret_cast<const sockaddr*>(&context_->destination),
-           sizeof(context_->destination));
-    toJsonTo(context_->jsonBuffer, sample, context_->deviceJson);
-    sendto(context_->socket, context_->jsonBuffer.data(), context_->jsonBuffer.size(), 0,
-           reinterpret_cast<const sockaddr*>(&context_->jsonDestination),
-           sizeof(context_->jsonDestination));
-    context_->packetsSent.fetch_add(1, std::memory_order_relaxed);
+    // Each output is sent independently so one failing destination never
+    // suppresses the others.
+    bool sent = false;
+    const auto emit = [&](const void* data, std::size_t size, const sockaddr_in& to) {
+        const auto result = sendto(context_->socket, data, size, 0,
+                                   reinterpret_cast<const sockaddr*>(&to), sizeof(to));
+        if (result < 0) context_->sendErrors.fetch_add(1, std::memory_order_relaxed);
+        else sent = true;
+    };
+    if (openTrack_) {
+        auto openTrack = toOpenTrackPose(sample);
+        for (size_t i=3; i<6; ++i) openTrack[i]=response(openTrack[i],gain_,deadZone_);
+        emit(openTrack.data(), openTrack.size() * sizeof(double), context_->destination);
+    }
+    if (json_) {
+        toJsonTo(context_->jsonBuffer, sample, context_->deviceJson);
+        emit(context_->jsonBuffer.data(), context_->jsonBuffer.size(), context_->jsonDestination);
+    }
+    if (oscPort_ != 0) {
+        auto destination = context_->destination;
+        destination.sin_port = htons(oscPort_);
+        const auto osc = oscYpr(sample);
+        emit(osc.data(), osc.size(), destination);
+    }
+    if (sent) context_->packetsSent.fetch_add(1, std::memory_order_relaxed);
+}
+
+bool UdpOutput::setOscPort(std::uint16_t port) {
+    if (port == 65535) return false;
+    const auto base = context_->port;
+    if (port != 0 && base != 0 && (port == base || static_cast<std::uint32_t>(port) == base + 1u)) return false;
+    oscPort_ = port;
+    return true;
+}
+
+void UdpOutput::setOutputs(bool openTrack, bool json) {
+    openTrack_ = openTrack;
+    json_ = json;
 }
 
 void UdpOutput::close() {
@@ -122,5 +155,6 @@ std::uint64_t UdpOutput::packetsSent() const {
     return context_->packetsSent.load(std::memory_order_relaxed);
 }
 std::uint16_t UdpOutput::port() const { return context_->port; }
+std::uint64_t UdpOutput::errors() const { return context_->sendErrors.load(std::memory_order_relaxed); }
 
 } // namespace sony

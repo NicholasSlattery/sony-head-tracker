@@ -1,6 +1,6 @@
 # Wire format
 
-The bridge emits head-tracking data over **UDP to `127.0.0.1`** on two adjacent
+By default the bridge emits head-tracking data over **UDP to `127.0.0.1`** on two adjacent
 ports. With `--port N` (default `4242`):
 
 | Port    | Payload                                                   |
@@ -11,7 +11,35 @@ ports. With `--port N` (default `4242`):
 Output is loopback-only and **unauthenticated**. Do not forward it to an
 untrusted network.
 
+## Optional routing in v3
+
+`--yaw-drift RATE` accepts an observed signed yaw rate in degrees per minute
+from −5 to +5. The default is zero. [Compensation](DRIFT.md) happens in the
+orientation filter and affects the quaternion, rotation vector and output
+angles together. Gyroscope measurements stay independent.
+
+Use `--no-opentrack` or `--no-json` to disable a stream. The port pair stays
+reserved. With `--private`, the JSON `device` field is null. A paused bridge
+stops transmitting until resumed. The receiver decides how to handle a timeout.
+
+`--osc-port P` adds a third localhost output on a separate port. Each sample is
+one 28-byte OSC message. The address is `/ypr` padded to eight bytes with zeros,
+then the type string `,fff` padded to eight bytes, then three **big-endian
+float32** values in degrees in yaw, pitch, roll order. There is no bundle or
+timestamp. For OSC alone, use `bridge --no-opentrack --no-json --osc-port 9000`.
+The receiving application must accept this exact address, order and unit.
+Compatibility with a particular Virtuoso preset is unverified.
+
+Linux uses UDP loopback port `N + 3` for optional local controls. Keep that
+port free to use pause, resume, recenter and live configuration. When the
+port is unavailable, the CLI can still stream but remote controls are disabled.
+
 ## Port `N` — OpenTrack doubles
+
+`--gain G` (0.1 to 5, default 1) and `--dead-zone D` (0 to 20 degrees,
+default 0) adjust each OpenTrack angle by
+`sign(angle) * max(abs(angle) - D, 0) * G`. JSON and OSC retain the original
+filtered angles.
 
 Exactly 48 bytes: six IEEE-754 little-endian `double`s, in OpenTrack pose order:
 

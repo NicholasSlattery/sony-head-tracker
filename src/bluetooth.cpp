@@ -81,7 +81,7 @@ std::vector<BLUETOOTH_DEVICE_INFO> pairedClassicDevices(){
     return result;
 }
 
-bool hasPresentBluetoothHidChild(BLUETOOTH_ADDRESS address){
+bool hasPresentBluetoothHidChild(BLUETOOTH_ADDRESS address, bool* failedStart = nullptr){
     auto compactAddress=addressText(address);
     std::erase(compactAddress,L':');
     const auto set=SetupDiGetClassDevsW(nullptr,nullptr,nullptr,DIGCF_ALLCLASSES|DIGCF_PRESENT);
@@ -100,6 +100,11 @@ bool hasPresentBluetoothHidChild(BLUETOOTH_ADDRESS address){
         if(CM_Get_Device_IDW(parent,parentId,MAX_DEVICE_ID_LEN,0)!=CR_SUCCESS)continue;
         const std::wstring_view parentText(parentId);
         found=containsInsensitive(parentText,L"BTHENUM\\{00001124-0000-1000-8000-00805F9B34FB}")&&containsInsensitive(parentText,compactAddress);
+        if (found && failedStart) {
+            ULONG status{}, problem{};
+            *failedStart = CM_Get_DevNode_Status(&status, &problem, dev.DevInst, 0) == CR_SUCCESS &&
+                           problem == CM_PROB_FAILED_START;
+        }
     }
     SetupDiDestroyDeviceInfoList(set);
     return found;
@@ -215,6 +220,21 @@ void probeGatt(const BluetoothProbeOptions& options,std::wostream& out){
 
 } // namespace
 
+std::vector<TrackerService> advertisedTrackers(){
+    std::vector<TrackerService> services;
+    WSADATA winsock{};
+    if (WSAStartup(MAKEWORD(2,2), &winsock) != 0) return services;
+    for (const auto& device : pairedClassicDevices()) {
+        if (!device.fConnected || !deviceAdvertisesAndroidHeadTracker(device))
+            continue;
+        bool failed{};
+        const auto child = hasPresentBluetoothHidChild(device.Address, &failed);
+        services.push_back({device.szName, child, failed, device.Address.ullLong});
+    }
+    WSACleanup();
+    return services;
+}
+
 // Resolves the paired Bluetooth headset name owning a head-tracker HID node by
 // walking the PnP parent chain to the BTHENUM node and matching its address
 // against the paired-device list.
@@ -246,14 +266,19 @@ int runBluetoothProbe(const BluetoothProbeOptions& options,std::wostream& output
     output<<L"Read-only Bluetooth investigation\n=================================\n";BLUETOOTH_DEVICE_SEARCH_PARAMS search{};search.dwSize=sizeof(search);search.fReturnAuthenticated=TRUE;search.fReturnRemembered=TRUE;search.fReturnConnected=TRUE;search.fReturnUnknown=FALSE;search.fIssueInquiry=FALSE;search.cTimeoutMultiplier=2;BLUETOOTH_DEVICE_INFO device{};device.dwSize=sizeof(device);FindDeviceHandle find;find.value=BluetoothFindFirstDevice(&search,&device);unsigned matched{};
     if(find.value){do{if(!containsInsensitive(device.szName,options.nameFilter))continue;++matched;output<<std::format(L"\nClassic device: {} [{}] connected={} authenticated={} remembered={}\n",device.szName,addressText(device.Address),device.fConnected!=FALSE,device.fAuthenticated!=FALSE,device.fRemembered!=FALSE);
         const auto sdp=queryClassicSdp(device,output);
-        if(sdp.androidDescriptor)output<<L"  => "<<device.szName<<L" advertises the Android Head Tracker service. This headset should work.\n";
+        if (sdp.androidDescriptor) {
+            output << L"  => " << device.szName << L" advertises the Android Head Tracker service.\n"
+                   << (hasPresentBluetoothHidChild(device.Address)
+                       ? L"  Windows HID child present. Use probe to check sensor access.\n"
+                       : L"  Windows HID child missing. Reconnect the headset and check Setup before repair.\n");
+        }
         else if(containsInsensitive(device.szName,L"AirPods"))output<<L"  => AirPods use Apple's proprietary accessory protocol (L2CAP PSM 0x1001), which\n     Windows does not expose to applications. Head tracking cannot be read from\n     AirPods on Windows without a third-party kernel driver. See README > Compatibility.\n";
         device={};device.dwSize=sizeof(device);}while(BluetoothFindNextDevice(find.value,&device));}
     if(!matched)output<<(options.nameFilter.empty()?std::wstring(L"No paired Classic Bluetooth devices were found.\n"):std::format(L"No paired Classic Bluetooth device matched '{}'.\n",options.nameFilter));
     output<<L"\nBLE GATT interfaces\n===================\n";probeGatt(options,output);output<<L"\nNo configuration values were written and no notification subscriptions were enabled.\n";WSACleanup();return matched?0:2;
 }
 
-int rebindBluetoothHid(std::wstring_view nameFilter,std::wostream& output){
+int rebindBluetoothHid(std::wstring_view nameFilter,std::wostream& output, std::uint64_t expectedAddress){
     BLUETOOTH_FIND_RADIO_PARAMS radioSearch{sizeof(radioSearch)};WinHandle radio;FindRadioHandle findRadio;findRadio.value=BluetoothFindFirstRadio(&radioSearch,&radio.value);
     if(!findRadio.value){output<<L"No Bluetooth radio is available (Win32 "<<GetLastError()<<L").\n";return 3;}
     // With no name filter, auto-detect via read-only SDP which paired device(s)
@@ -263,8 +288,13 @@ int rebindBluetoothHid(std::wstring_view nameFilter,std::wostream& output){
     if(autoDetect){
         WSADATA winsock{};if(WSAStartup(MAKEWORD(2,2),&winsock)!=0){output<<L"Winsock initialization failed; pass --name to select the headset explicitly.\n";return 3;}
         output<<L"Auto-detecting paired devices that advertise the Android Head Tracker service...\n";
-        for(const auto& candidate:pairedClassicDevices())if(deviceAdvertisesAndroidHeadTracker(candidate)){targets.insert(candidate.Address.ullLong);output<<L"  found: "<<candidate.szName<<L" ["<<addressText(candidate.Address)<<L"]\n";}
+        for(const auto& candidate:pairedClassicDevices())if(candidate.fConnected && deviceAdvertisesAndroidHeadTracker(candidate)){targets.insert(candidate.Address.ullLong);output<<L"  found: "<<candidate.szName<<L" ["<<addressText(candidate.Address)<<L"]\n";}
         WSACleanup();
+        if (expectedAddress && !targets.contains(expectedAddress)) {
+            output << L"The selected tracker disconnected. No device was changed.\n";
+            return 2;
+        }
+        if(targets.size()>1){output<<L"Multiple trackers found. Disconnect the other headset before repairing.\n";return 2;}
         if(targets.empty()){output<<L"No paired device advertises the Android Head Tracker service over SDP.\n  - Make sure the headphones are connected and powered on, then retry.\n  - Or pass --name \"<Bluetooth device name>\" to select the headset explicitly.\n  - AirPods and other Apple headphones do not implement this protocol and cannot work.\n";return 2;}
     }
     // Never toggle a live HID service. If Bluetooth's database says the service
@@ -272,7 +302,7 @@ int rebindBluetoothHid(std::wstring_view nameFilter,std::wostream& output){
     GUID hidService{0x00001124,0x0000,0x1000,{0x80,0x00,0x00,0x80,0x5F,0x9B,0x34,0xFB}};bool matched{};DWORD enableResult=ERROR_NOT_FOUND;
     do{
         BLUETOOTH_DEVICE_SEARCH_PARAMS search{};search.dwSize=sizeof(search);search.fReturnAuthenticated=TRUE;search.fReturnRemembered=TRUE;search.fReturnConnected=TRUE;search.fReturnUnknown=FALSE;search.fIssueInquiry=FALSE;search.hRadio=radio.value;BLUETOOTH_DEVICE_INFO device{};device.dwSize=sizeof(device);FindDeviceHandle find;find.value=BluetoothFindFirstDevice(&search,&device);
-        if(find.value){do{const bool wanted=autoDetect?targets.contains(device.Address.ullLong):containsInsensitive(device.szName,nameFilter);if(!wanted){device={};device.dwSize=sizeof(device);continue;}matched=true;const bool liveNode=hasPresentBluetoothHidChild(device.Address);output<<L"Requesting HID service for "<<device.szName<<L" ["<<addressText(device.Address)<<L"]\n  live HID child: "<<(liveNode?L"yes":L"no")<<L"\n";enableResult=BluetoothSetServiceState(radio.value,&device,&hidService,BLUETOOTH_SERVICE_ENABLE);output<<L"  enable result: "<<enableResult<<L"\n";
+        if(find.value){do{const bool wanted=autoDetect?(device.fConnected && targets.contains(device.Address.ullLong)):containsInsensitive(device.szName,nameFilter);if(!wanted){device={};device.dwSize=sizeof(device);continue;}matched=true;const bool liveNode=hasPresentBluetoothHidChild(device.Address);output<<L"Requesting HID service for "<<device.szName<<L" ["<<addressText(device.Address)<<L"]\n  live HID child: "<<(liveNode?L"yes":L"no")<<L"\n";enableResult=BluetoothSetServiceState(radio.value,&device,&hidService,BLUETOOTH_SERVICE_ENABLE);output<<L"  enable result: "<<enableResult<<L"\n";
             if(!liveNode&&(enableResult==ERROR_INVALID_PARAMETER||enableResult==static_cast<DWORD>(E_INVALIDARG))){output<<L"  stale enabled state detected; cycling only the absent HID service\n";const auto disableResult=BluetoothSetServiceState(radio.value,&device,&hidService,BLUETOOTH_SERVICE_DISABLE);output<<L"  disable result: "<<disableResult<<L"\n";if(disableResult==ERROR_SUCCESS||disableResult==ERROR_INVALID_PARAMETER||disableResult==static_cast<DWORD>(E_INVALIDARG)){Sleep(1500);enableResult=BluetoothSetServiceState(radio.value,&device,&hidService,BLUETOOTH_SERVICE_ENABLE);output<<L"  recovery enable result: "<<enableResult<<L"\n";}}
             device={};device.dwSize=sizeof(device);}while(BluetoothFindNextDevice(find.value,&device));}
         if(matched)break;CloseHandle(radio.value);radio.value=INVALID_HANDLE_VALUE;
@@ -283,10 +313,15 @@ int rebindBluetoothHid(std::wstring_view nameFilter,std::wostream& output){
     output<<L"HID service enable failed. No existing device was removed.\n";return 4;
 }
 
-int useGenericHidDriver(std::wostream& output){
+int useGenericHidDriver(std::wostream& output, std::uint64_t expectedAddress){
     const auto set=SetupDiGetClassDevsW(nullptr,nullptr,nullptr,DIGCF_ALLCLASSES|DIGCF_PRESENT);if(set==INVALID_HANDLE_VALUE){output<<L"PnP enumeration failed: "<<GetLastError()<<L"\n";return 3;}SP_DEVINFO_DATA selected{};std::wstring selectedInstance,selectedHardwareId;unsigned matches{};
     for(DWORD index=0;;++index){SP_DEVINFO_DATA dev{};dev.cbSize=sizeof(dev);if(!SetupDiEnumDeviceInfo(set,index,&dev)){if(GetLastError()==ERROR_NO_MORE_ITEMS)break;continue;}ULONG status{},problem{};if(CM_Get_DevNode_Status(&status,&problem,dev.DevInst,0)!=CR_SUCCESS||problem!=CM_PROB_FAILED_START)continue;
         DEVINST parent{};if(CM_Get_Parent(&parent,dev.DevInst,0)!=CR_SUCCESS)continue;wchar_t parentId[MAX_DEVICE_ID_LEN]{};if(CM_Get_Device_IDW(parent,parentId,MAX_DEVICE_ID_LEN,0)!=CR_SUCCESS||!std::wstring_view(parentId).starts_with(L"BTHENUM\\"))continue;
+        if (expectedAddress) {
+            BLUETOOTH_ADDRESS parentAddress{};
+            if (!addressFromBthenumId(parentId, parentAddress) || parentAddress.ullLong != expectedAddress)
+                continue;
+        }
         DWORD type{},needed{};SetupDiGetDeviceRegistryPropertyW(set,&dev,SPDRP_HARDWAREID,&type,nullptr,0,&needed);if(!needed)continue;std::vector<std::uint8_t> ids(needed);if(!SetupDiGetDeviceRegistryPropertyW(set,&dev,SPDRP_HARDWAREID,&type,ids.data(),needed,nullptr))continue;const auto* current=reinterpret_cast<const wchar_t*>(ids.data());bool headTracker{};std::wstring first;for(;*current;current+=wcslen(current)+1){if(first.empty())first=current;if(containsInsensitive(current,L"UP:0020_U:00E1"))headTracker=true;}if(!headTracker)continue;
         wchar_t instance[MAX_DEVICE_ID_LEN]{};if(!SetupDiGetDeviceInstanceIdW(set,&dev,instance,MAX_DEVICE_ID_LEN,nullptr))continue;++matches;selected=dev;selectedInstance=instance;selectedHardwareId=first;
     }

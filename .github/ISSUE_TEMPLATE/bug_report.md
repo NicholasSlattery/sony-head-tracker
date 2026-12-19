@@ -16,15 +16,12 @@ Steps to reproduce, including the exact command (e.g. `sony-head-tracker.exe bri
 What you expected to happen.
 
 **Environment**
-- Windows version (e.g. Windows 11 23H2, build 22631):
+- OS version, build or kernel:
 - Sony headset model and firmware version:
-- How paired (Windows Bluetooth settings / Sony app):
+- Audio playing, multipoint state, and whether reconnecting helped:
 
 **Diagnostics**
-Please attach relevant output. Helpful commands:
-- `sony-head-tracker.exe probe`
-- `sony-head-tracker.exe dump --seconds 5`
-- The Discovery/permission log shown in the GUI details pane.
+Preview the redacted report in Session on Windows or use the diagnostics tools on your platform. Review any probe output for personal information before attaching it.
 
 **Additional context**
 Anything else that might help.

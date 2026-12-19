@@ -21,6 +21,7 @@ typedef struct {
     uint8_t reset_counter;
     double packets_per_second;
     double receive_latency_ms;
+    bool paused;                 // output is paused; the sensor keeps streaming
 } SHTSample;
 
 typedef struct {
@@ -62,6 +63,27 @@ void sht_set_filter(SHTHandle *handle,
                     double smoothing,
                     const unsigned axis_source[3],
                     const double axis_sign[3]);
+
+// Signed observed yaw drift in degrees per minute (positive subtracts a
+// positive yaw creep). Clamped to -5..5; 0 disables. Applied live and kept for
+// later sessions of this handle; persistence is the caller's job. Returns false,
+// changing nothing, for a non-finite value.
+bool sht_set_yaw_drift(SHTHandle *handle, double degrees_per_minute);
+double sht_get_yaw_drift(SHTHandle *handle);
+
+// Pause keeps the sensor and filter running but stops every UDP output, so the
+// receiver holds its last pose. Safe to call at any time, including while stopped.
+void sht_set_paused(SHTHandle *handle, bool paused);
+bool sht_is_paused(SHTHandle *handle);
+
+// Per-output switches and the optional OSC /ypr destination (0 disables OSC).
+// Applied live on the next sample and kept for later sessions. Returns false,
+// changing nothing, when osc_port equals the current base port or base port + 1.
+bool sht_set_outputs(SHTHandle *handle, bool open_track, bool json, uint16_t osc_port);
+
+// Number of samples for which at least one UDP datagram was sent.
+uint64_t sht_packets_sent(SHTHandle *handle);
+bool sht_set_response(SHTHandle *handle, double gain, double dead_zone);
 
 // Returns the required UTF-8 buffer size including the trailing NUL. When
 // buffer is non-null and capacity is nonzero, writes a NUL-terminated,

@@ -27,17 +27,26 @@ public:
     bool open(std::string host, std::uint16_t port);
     void setDeviceLabel(std::wstring_view name);   // headset name for the JSON "device" field
     void send(const MotionSample& sample);
+    bool setOscPort(std::uint16_t port);
+    void setOutputs(bool openTrack, bool json);
+    void setResponse(double gain, double deadZone) { gain_=gain; deadZone_=deadZone; }
     void close();
 #ifdef _WIN32
     [[nodiscard]] std::uint64_t packetsSent() const { return packetsSent_; }
     [[nodiscard]] std::uint16_t port() const { return port_; }
+    [[nodiscard]] std::uint64_t errors() const { return errors_; }
 #else
     [[nodiscard]] std::uint64_t packetsSent() const;
     [[nodiscard]] std::uint16_t port() const;
+    [[nodiscard]] std::uint64_t errors() const;
 #endif
 
 private:
+    std::uint16_t oscPort_{};
+    bool openTrack_{true}, json_{true};
+    double gain_{1}, deadZone_{};
 #ifdef _WIN32
+    std::uint64_t errors_{};
     SOCKET socket_{INVALID_SOCKET};
     sockaddr_in destination_{};
     sockaddr_in jsonDestination_{};

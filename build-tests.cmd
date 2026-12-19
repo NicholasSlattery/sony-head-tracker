@@ -23,7 +23,9 @@ call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul
 
 :build
 if not exist build md build
-cl /nologo /std:c++latest /EHsc /permissive- /utf-8 /W4 /I include /I tests /Fobuild\ ^
+cl /MP4 /nologo /std:c++latest /EHsc /permissive- /utf-8 /W4 /I include /I tests /Fobuild\ ^
+   src\headphones_protocol.cpp src\headphones_session.cpp src\headphones_emulator.cpp ^
+   tests\test_headphones_protocol.cpp tests\test_headphones_session.cpp ^
    src\math.cpp src\hid_descriptor.cpp src\orientation.cpp src\protocol.cpp src\app_config.cpp src\diagnostics.cpp ^
    tests\test_main.cpp tests\math_tests.cpp tests\macos_support_tests.cpp tests\descriptor_tests.cpp tests\orientation_tests.cpp tests\protocol_tests.cpp tests\config_tests.cpp tests\diagnostics_tests.cpp ^
    /Fe:run-tests.exe

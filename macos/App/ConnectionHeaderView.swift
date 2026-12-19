@@ -1,79 +1,82 @@
 import SwiftUI
 
+/// Hero card: live status, the one next action, and the controls a player
+/// reaches for mid-session (start, recenter, pause).
 struct ConnectionHeaderView: View {
     let tracker: TrackerModel
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbolName)
-                .foregroundStyle(statusColor)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(statusTitle)
-                    .font(.headline)
-                Text(statusDetail)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+        HStack(alignment: .center, spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(tint.opacity(0.15))
+                    .frame(width: 52, height: 52)
+                Image(systemName: tracker.statusSymbol)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .symbolEffect(.pulse, isActive: tracker.statusKind == .waiting)
             }
+            .accessibilityHidden(true)
 
-            Spacer()
-
-            Button(tracker.isRunning ? "Stop" : "Start") {
-                if tracker.isRunning {
-                    tracker.stop()
-                } else {
-                    tracker.start()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(tracker.statusTitle)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    if tracker.isPaused {
+                        StatusPill(text: "Output paused", systemImage: "pause.fill", tint: Theme.warning)
+                    }
+                    if let countdown = tracker.recenterCountdown {
+                        StatusPill(text: "Centering in \(countdown)", systemImage: "timer", tint: Theme.mint)
+                    } else if tracker.recenterConfirmedAt != nil {
+                        StatusPill(text: "Centered", systemImage: "checkmark", tint: Theme.mint)
+                            .transition(.opacity)
+                    }
                 }
+                Text(tracker.statusDetail)
+                    .font(.callout)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(3)
             }
-            .buttonStyle(.borderedProminent)
+
+            Spacer(minLength: 12)
+
+            HStack(spacing: 8) {
+                if tracker.isRunning {
+                    if tracker.recenterCountdown != nil {
+                        Button("Cancel", systemImage: "xmark") { tracker.cancelRecenterCountdown() }
+                            .buttonStyle(.mintSecondary)
+                    } else {
+                        Button("Recenter", systemImage: "scope") { tracker.requestRecenter() }
+                            .buttonStyle(.mintSecondary)
+                            .help("Make the current head position forward")
+                    }
+                    Button(tracker.isPaused ? "Resume" : "Pause",
+                           systemImage: tracker.isPaused ? "play.fill" : "pause.fill") {
+                        tracker.togglePause()
+                    }
+                    .buttonStyle(.mintSecondary)
+                    .help("Hold the receiver's last pose while you look away")
+                }
+                Button(tracker.isRunning ? "Stop" : "Start Tracking",
+                       systemImage: tracker.isRunning ? "stop.fill" : "play.fill") {
+                    tracker.toggleRunning()
+                }
+                .buttonStyle(MintButtonStyle(prominent: !tracker.isRunning))
+            }
         }
-        .padding()
-        .background(.quaternary, in: .rect(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
+        .card(padding: 18)
+        .animation(.easeOut(duration: 0.2), value: tracker.recenterConfirmedAt)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Connection: \(tracker.statusTitle). \(tracker.statusDetail)")
     }
 
-    private var statusTitle: String {
-        switch tracker.connectionState {
-        case .stopped: "Stopped"
-        case .scanning: "Scanning"
-        case .connected: "Connected"
-        case .reconnecting: "Reconnecting"
-        case .permissionDenied: "Permission required"
-        case .failed: "Error"
-        }
-    }
-
-    private var statusDetail: String {
-        switch tracker.connectionState {
-        case .stopped:
-            "Start tracking when a compatible headset is connected."
-        case .scanning:
-            "Looking for a verified Android Head Tracker."
-        case let .connected(device):
-            device
-        case let .reconnecting(message),
-             let .permissionDenied(message),
-             let .failed(message):
-            message
-        }
-    }
-
-    private var symbolName: String {
-        switch tracker.connectionState {
-        case .connected: "checkmark.circle.fill"
-        case .scanning, .reconnecting: "arrow.clockwise"
-        case .permissionDenied, .failed: "exclamationmark.triangle.fill"
-        case .stopped: "stop.circle"
-        }
-    }
-
-    private var statusColor: Color {
-        switch tracker.connectionState {
-        case .connected: .green
-        case .scanning, .reconnecting: .orange
-        case .permissionDenied, .failed: .red
-        case .stopped: .secondary
+    private var tint: Color {
+        switch tracker.statusKind {
+        case .live: Theme.mint
+        case .paused, .waiting: Theme.warning
+        case .problem: Theme.danger
+        case .stopped: Theme.textSecondary
         }
     }
 }

@@ -34,12 +34,14 @@ targets:
       - sdk: ApplicationServices.framework
       - sdk: AudioToolbox.framework
       - sdk: AudioUnit.framework
+      - sdk: Carbon.framework
       - sdk: CoreAudio.framework
       - sdk: CoreFoundation.framework
       - sdk: CoreGraphics.framework
       - sdk: Foundation.framework
       - sdk: IOBluetooth.framework
       - sdk: IOKit.framework
+      - sdk: ServiceManagement.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.NicholasSlattery.SonyHeadTracker
@@ -52,7 +54,7 @@ targets:
           - "$(PROJECT_DIR)/../include"
           - "$(PROJECT_DIR)/Bridge"
         SWIFT_OBJC_BRIDGING_HEADER: "$(PROJECT_DIR)/Bridge/SonyHeadTracker-Bridging-Header.h"
-        MARKETING_VERSION: "2.2.0"
+        MARKETING_VERSION: "3.0.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic
       configs:

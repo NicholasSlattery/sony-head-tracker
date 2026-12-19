@@ -5,6 +5,13 @@
 #include "include/sony_head_tracker/version.h"   // single source of truth for the version
 
 1 ICON "app.ico"
+201 RCDATA "ui/dashboard.html"
+202 RCDATA "ui/dashboard.css"
+203 RCDATA "ui/dashboard.js"
+205 RCDATA "ui/sound.js"
+206 RCDATA "ui/pose-data.js"
+207 RCDATA "ui/pose.js"
+204 RCDATA "extras/opentrack-sony-head-tracker.ini"
 1 24   "app.manifest"   // 24 = RT_MANIFEST (CREATEPROCESS_MANIFEST_RESOURCE_ID)
 
 1 VERSIONINFO

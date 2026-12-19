@@ -7,5 +7,6 @@
 namespace sony {
 
 int runGui(HINSTANCE instance, int showCommand);
+int dashboard(bool minimized, int repairResult);
 
 } // namespace sony

@@ -6,6 +6,43 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-19
+
+- The Windows executable is now Authenticode-signed through Azure Artifact
+  Signing, so Windows shows a verified publisher.
+- Added a live 3D headset preview with a heading arrow, front and overhead
+  views and a plain-language direction readout. The WH-1000XM5 uses a model
+  adapted from Angelica_Andreasson under CC BY 4.0. See THIRD_PARTY_NOTICES.txt.
+- Kept headphone controls in the main window and included headphone diagnostics
+  in the support report. Removed the separate advanced window shortcut.
+- Added tray icon recovery when Windows Explorer restarts. Hide to tray keeps
+  the dashboard visible if Windows cannot register its icon.
+
+- Put **Repair Tracker** on Home and in the Windows tray for a missing
+  motion sensor. The dashboard distinguishes Bluetooth audio from motion
+  availability and checks the sensor again after a repair or device change.
+- Moved Windows device discovery off the UI thread. Added a Headphones page
+  for supported controls and direct navigation to calibration and outputs.
+- Added an offline Windows dashboard with simulated motion, guided setup,
+  game profiles, tray controls, a compact view, controller bindings, drift
+  tests, local traces and output checks. The classic interface is still
+  available with `sony-head-tracker.exe classic`.
+- Added a macOS menu bar, global shortcuts, onboarding, profiles and drift
+  measurement. Added a Linux hidraw bridge, GTK app, scripts and packaging
+  based on [@melcodesdev's PR #22](https://github.com/NicholasSlattery/sony-head-tracker/pull/22).
+- Added [lay-flat drift calibration](docs/DRIFT.md) with a signed rate,
+  adjustable strength, explicit Apply and Reset, and a `--yaw-drift` CLI option.
+- Added optional loopback OSC, independent output switches and OpenTrack
+  gain and dead zone. Default OpenTrack and JSON v2 formats are unchanged.
+- Added Sony sound controls and multipoint support on a separate connection,
+  with a Windows control panel and experimental Linux and macOS desktop
+  panels and terminal clients. See [hardware coverage](docs/V3-VALIDATION.md) before testing.
+- Applied the relative orientation correction from
+  [GuikiPT's PR #25](https://github.com/NicholasSlattery/sony-head-tracker/pull/25)
+  and math tests from [Dkx's PR #19](https://github.com/NicholasSlattery/sony-head-tracker/pull/19).
+  Reset filter state when the device reference changes. Tightened the
+  stillness check to protect slow turns and added offline replay.
+
 ## [2.2.0] - 2026-07-11
 
 macOS release. Sony Head Tracker now runs natively on macOS 14 or later, with
@@ -343,7 +380,8 @@ equivalence checks was added to prove and guard this.
   filtering with recenter and drift correction, OpenTrack + JSON UDP output,
   diagnostics GUI, and one-click driver-only "Repair Tracker" recovery.
 
-[Unreleased]: https://github.com/NicholasSlattery/sony-head-tracker/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/NicholasSlattery/sony-head-tracker/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/NicholasSlattery/sony-head-tracker/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/NicholasSlattery/sony-head-tracker/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/NicholasSlattery/sony-head-tracker/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/NicholasSlattery/sony-head-tracker/compare/v1.4.0...v2.0.0

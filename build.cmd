@@ -25,6 +25,8 @@ if not defined VSPATH (
 call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul
 
 :build
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\webview.ps1
+if errorlevel 1 exit /b 1
 rc /nologo app.rc
 if not %errorlevel%==0 (
   echo.
@@ -32,8 +34,8 @@ if not %errorlevel%==0 (
   exit /b 1
 )
 if not exist build md build
-cl /nologo /std:c++latest /EHsc /permissive- /utf-8 /O2 /W4 /DUNICODE /D_UNICODE /I include /Fobuild\ ^
-   src\*.cpp app.res /Fe:sony-head-tracker.exe
+cl /MP4 /nologo /std:c++latest /EHsc /permissive- /utf-8 /O2 /W4 /DUNICODE /D_UNICODE /I include /Fobuild\ ^
+   /I build\webview\build\native\include src\*.cpp app.res build\webview\build\native\x64\WebView2LoaderStatic.lib /Fe:sony-head-tracker.exe
 if %errorlevel%==0 (
   del /q app.res >nul 2>nul
   echo.

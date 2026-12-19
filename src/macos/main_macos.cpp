@@ -1,3 +1,5 @@
+#include <cmath>
+#include <cstdlib>
 // main_macos.cpp
 // macOS CLI for probing, dumping, filtering, UDP streaming, recentering, and
 // reconnecting the Android Head Tracker IOHID collection.
@@ -38,18 +40,21 @@ namespace {
 
 std::atomic_bool stopRequested{};
 std::atomic_bool recenterRequested{};
+std::atomic_bool pauseToggleRequested{};
 constexpr char kCommandStartEnvironment[] = "SONY_HEAD_TRACKER_COMMAND_START_NS";
 constexpr char kProcessRecoveryEnvironment[] = "SONY_HEAD_TRACKER_PROCESS_RECOVERY";
 
 void signalHandler(int signal) {
     if (signal == SIGINT || signal == SIGTERM) stopRequested = true;
     if (signal == SIGUSR1) recenterRequested = true;
+    if (signal == SIGUSR2) pauseToggleRequested = true;
 }
 
 void installSignals() {
     std::signal(SIGINT, signalHandler);
     std::signal(SIGTERM, signalHandler);
     std::signal(SIGUSR1, signalHandler);
+    std::signal(SIGUSR2, signalHandler);
 }
 
 void printUsage() {
@@ -60,7 +65,8 @@ void printUsage() {
         << L"  sony-head-tracker-macos dump [--seconds N]\n"
         << L"  sony-head-tracker-macos bridge [--port 4242] [--seconds N]\n"
         << L"                                  [--axis-map YXZ] [--invert XZ]\n"
-        << L"                                  [--smoothing 0.18]\n"
+        << L"                                  [--smoothing 0.18] [--yaw-drift -5..5] [--gain N] [--dead-zone N] [--private] [--osc-port N]\n"
+        << L"                                  [--no-opentrack] [--no-json]\n"
         << L"  sony-head-tracker-macos help\n"
         << L"  sony-head-tracker-macos version\n";
 }
@@ -195,12 +201,38 @@ int runDump(int argc, char** argv) {
 }
 
 int runBridge(int argc, char** argv) {
+    double gain=1, deadZone=0;
+    bool privateOutput=false;
     std::uint16_t port = 4242;
     unsigned seconds{};
     sony::FilterConfig config;
+    std::uint16_t oscPort{};
+    bool openTrackEnabled = true;
+    bool jsonEnabled = true;
     for (int index = 2; index < argc; ++index) {
         const std::string_view option = argv[index];
-        if (option == "--port" && index + 1 < argc) {
+        if (option == "--private") { privateOutput=true; continue; }
+        if (option == "--gain" || option == "--dead-zone") {
+            if (++index >= argc) return 1;
+            char* end=nullptr;
+            const auto value=std::strtod(argv[index], &end);
+            if (end==argv[index] || *end || !std::isfinite(value)) return 1;
+            if (option == "--gain") gain=value; else deadZone=value;
+            if (gain<0.1 || gain>5 || deadZone<0 || deadZone>20) return 1;
+            continue;
+        }
+        if (option == "--osc-port" && index + 1 < argc) {
+            const auto value = parseUnsigned(argv[++index]);
+            if (value < 1 || value > 65534) {
+                std::wcerr << L"--osc-port must be between 1 and 65534.\n";
+                return 1;
+            }
+            oscPort = static_cast<std::uint16_t>(value);
+        } else if (option == "--no-opentrack") {
+            openTrackEnabled = false;
+        } else if (option == "--no-json") {
+            jsonEnabled = false;
+        } else if (option == "--port" && index + 1 < argc) {
             const auto value = parseUnsigned(argv[++index]);
             if (value < 1 || value > 65534) {
                 std::wcerr << L"--port must be between 1 and 65534.\n";
@@ -215,6 +247,18 @@ int runBridge(int argc, char** argv) {
             const auto parsed = std::strtod(value.c_str(), &end);
             if (end == value.c_str() || *end != '\0') return 1;
             config.smoothing = std::clamp(parsed, 0.01, 1.0);
+        } else if (option == "--yaw-drift" && index + 1 < argc) {
+            // Signed observed yaw drift in deg/min, measured with the app's
+            // stillness test after warm-up. Positive subtracts a positive creep.
+            std::string value(argv[++index]);
+            char* end = nullptr;
+            const auto parsed = std::strtod(value.c_str(), &end);
+            if (end == value.c_str() || *end != '\0' || !std::isfinite(parsed) ||
+                parsed < -5.0 || parsed > 5.0) {
+                std::wcerr << L"--yaw-drift must be a number from -5 to 5 (deg/min).\n";
+                return 1;
+            }
+            config.yawDriftDegreesPerMinute = parsed;
         } else if (option == "--invert" && index + 1 < argc) {
             const std::string axes(argv[++index]);
             config.axes.sign = {1.0, 1.0, 1.0};
@@ -243,10 +287,22 @@ int runBridge(int argc, char** argv) {
     }
 
     sony::UdpOutput udp;
+    if (oscPort != 0 && (oscPort == port || oscPort == port + 1)) {
+        std::wcerr << std::format(L"--osc-port {} collides with the OpenTrack/JSON ports {}/{}.\n",
+                                  oscPort, port, port + 1);
+        return 1;
+    }
     if (!udp.open("127.0.0.1", port)) {
         std::wcerr << L"Could not open UDP output.\n";
         return 4;
     }
+    udp.setResponse(gain, deadZone);
+    udp.setOutputs(openTrackEnabled, jsonEnabled);
+    if (!udp.setOscPort(oscPort)) {
+        std::wcerr << L"Could not configure the OSC port.\n";
+        return 4;
+    }
+    std::atomic_bool paused{};
     sony::OrientationFilter filter(config);
     std::mutex filterMutex;
     sony::HidBackend hid;
@@ -264,17 +320,24 @@ int runBridge(int argc, char** argv) {
     std::wcout << std::format(
         L"Streaming head tracking:\n  OpenTrack -> UDP 127.0.0.1:{}\n"
         L"  JSON      -> UDP 127.0.0.1:{}\n"
-        L"Recenter: kill -USR1 {}\nStop: Ctrl+C\n",
-        port, port + 1, static_cast<long>(getpid()));
+        L"  OSC /ypr  -> {}\n"
+        L"Recenter: kill -USR1 {}\nPause/resume: kill -USR2 {}\nStop: Ctrl+C\n",
+        port, port + 1,
+        oscPort != 0 ? std::format(L"UDP 127.0.0.1:{}", oscPort) : std::wstring(L"off"),
+        static_cast<long>(getpid()), static_cast<long>(getpid()));
+    if (!openTrackEnabled) std::wcout << L"OpenTrack output disabled.\n";
+    if (!jsonEnabled) std::wcout << L"JSON output disabled.\n";
 
     const auto output = [&](sony::MotionSample sample) {
         sampleReceived = true;
         std::lock_guard lock(filterMutex);
         auto filtered = filter.process(std::move(sample));
-        udp.send(filtered);
-        std::wcout << std::format(L"\rYPR {:7.2f} {:7.2f} {:7.2f}  {:5.1f} pps   ",
+        const bool isPaused = paused.load();
+        if (!isPaused) udp.send(filtered);
+        std::wcout << std::format(L"\rYPR {:7.2f} {:7.2f} {:7.2f}  {:5.1f} pps {}  ",
                                   filtered.euler.yaw, filtered.euler.pitch,
-                                  filtered.euler.roll, filtered.packetsPerSecond)
+                                  filtered.euler.roll, filtered.packetsPerSecond,
+                                  isPaused ? L"PAUSED" : L"      ")
                    << std::flush;
     };
 
@@ -313,7 +376,7 @@ int runBridge(int argc, char** argv) {
         }
         bluetoothRecoveryStage = 0;
         const auto& name = selected->product;
-        udp.setDeviceLabel(name);
+        if (!privateOutput) udp.setDeviceLabel(name);
         if (!name.empty()) std::wcout << L"Tracking headset: " << name << L'\n';
         const auto connected = hid.connect(*selected, {}, output);
         if (connected && !sampleReceived) {
@@ -364,6 +427,12 @@ int runBridge(int argc, char** argv) {
             std::lock_guard lock(filterMutex);
             filter.recenter();
             std::wcerr << L"\nRecenter requested.\n";
+        }
+        if (pauseToggleRequested.exchange(false)) {
+            const bool nowPaused = !paused.load();
+            paused = nowPaused;
+            std::wcerr << (nowPaused ? L"\nOutput paused; the sensor keeps running.\n"
+                                     : L"\nOutput resumed.\n");
         }
         if (waitingForReconnectSample) {
             if (sampleReceived) {
