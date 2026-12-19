@@ -27,9 +27,12 @@ also accepts `pause` and `resume`. Live controls need the local port three
 above the base port. The GTK graph requires JSON. See [protocol options](PROTOCOL.md)
 for OSC-only operation, `--gain`, `--dead-zone` and `--private`.
 
-To build the optional [headphone controls](HEADPHONE-CONTROLS.md) on Ubuntu,
-install `libbluetooth-dev`, `libglib2.0-dev`, `pkg-config`, CMake and a C++20
-compiler. Then run the following from the repository root.
+The optional [headphone controls](HEADPHONE-CONTROLS.md) run through a small
+helper, `sony-headphones`, which needs the BlueZ and GIO development packages:
+`libbluetooth-dev libglib2.0-dev pkg-config` on Ubuntu, `bluez-libs glib2
+pkgconf` on Arch. With those installed, `make` builds it next to the tracker and
+`make install` installs it; `make CONTROLS=0` leaves it out. The AUR, RPM and
+Debian recipes always include it. CMake builds it as well:
 
 ```sh
 cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release

@@ -4,5 +4,8 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 %:
 	dh $@
 
+override_dh_auto_build:
+	dh_auto_build -- CONTROLS=1
+
 override_dh_auto_install:
-	make install DESTDIR=debian/sony-head-tracker PREFIX=/usr
+	make install CONTROLS=1 DESTDIR=debian/sony-head-tracker PREFIX=/usr

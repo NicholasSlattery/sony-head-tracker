@@ -4,7 +4,7 @@
 # convenience that produces build/sony-head-tracker with the same sources as the
 # CMake `if(LINUX)` target. See docs/LINUX.md.
 #
-#   make            build the CLI
+#   make            build the CLI (and sony-headphones when BlueZ/GIO dev files exist)
 #   make test       build + run the Linux test suite
 #   make gui        run the GTK GUI against the built CLI
 #   make install-gui   add the GUI to your application menu
@@ -67,12 +67,27 @@ PLATFORM := \
 	src/macos/output_udp_posix.cpp
 
 APP_SRC  := $(CORE) $(PLATFORM) src/linux/main_linux.cpp
+
+# Optional Sony headphone controls helper, the same sources as the CMake
+# sony-headphones target. Like CMake, build it when the BlueZ and GIO development
+# files are installed. Packagers pass CONTROLS=1 to require it (the build fails
+# without them) or CONTROLS=0 to leave it out, so a package's contents never
+# depend on what the build machine happens to have.
+HEADPHONES     := $(BUILD)/sony-headphones
+HEADPHONES_SRC := src/controls/main.cpp src/controls/linux.cpp \
+	src/headphones_protocol.cpp src/headphones_session.cpp
+ifndef CONTROLS
+CONTROLS := $(shell pkg-config --exists gio-2.0 bluez 2>/dev/null && echo 1 || echo 0)
+endif
 TEST_SRC := src/hid_descriptor.cpp src/linux/hid_report_parser.cpp \
 	tests/test_main.cpp tests/report_parser_tests.cpp \
 	tests/posix_udp_tests.cpp src/macos/output_udp_posix.cpp src/protocol.cpp
 TEST_BIN := $(BUILD)/linux-tests
 
 all: $(BIN)
+ifeq ($(CONTROLS),1)
+all: $(HEADPHONES)
+endif
 
 # Redistributable CLI (AppImage, release tarball, Steam Deck).
 portable:
@@ -81,6 +96,10 @@ portable:
 
 $(BIN): $(APP_SRC) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(APP_SRC) -o $@ $(LDFLAGS)
+
+$(HEADPHONES): $(HEADPHONES_SRC) | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(shell pkg-config --cflags gio-2.0 bluez) $(HEADPHONES_SRC) -o $@ \
+		$(LDFLAGS) $(shell pkg-config --libs gio-2.0 bluez)
 
 $(TEST_BIN): $(TEST_SRC) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(TEST_SRC) -o $@ $(LDFLAGS)
@@ -108,12 +127,15 @@ install-gui:
 # Self-contained system install for packagers and manual installs:
 #   sudo make install            # to /usr
 #   make install DESTDIR=pkg PREFIX=/usr   # staged (AUR, .deb, .rpm)
-install: $(BIN)
+install: $(BIN) $(if $(filter 1,$(CONTROLS)),$(HEADPHONES))
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DATADIR)/scripts $(DATADIR)/extras \
 	         $(DESTDIR)$(PREFIX)/lib/udev/rules.d \
 	         $(DESTDIR)$(PREFIX)/share/applications \
 	         $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 	install -m755 $(BIN) $(DESTDIR)$(PREFIX)/bin/sony-head-tracker
+ifeq ($(CONTROLS),1)
+	install -m755 $(HEADPHONES) $(DESTDIR)$(PREFIX)/bin/sony-headphones
+endif
 	install -m644 gui/sony_head_tracker_gui.py $(DATADIR)/sony_head_tracker_gui.py
 	install -m755 scripts/recenter.sh $(DATADIR)/scripts/recenter.sh
 	install -m755 scripts/connect-headset-hid.sh $(DATADIR)/scripts/connect-headset-hid.sh
@@ -134,6 +156,7 @@ install: $(BIN)
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/sony-head-tracker \
+	      $(DESTDIR)$(PREFIX)/bin/sony-headphones \
 	      $(DESTDIR)$(PREFIX)/bin/sony-head-tracker-gui \
 	      $(DESTDIR)$(PREFIX)/bin/sony-head-tracker-recenter \
 	      $(DESTDIR)$(PREFIX)/lib/udev/rules.d/70-sony-head-tracker.rules \

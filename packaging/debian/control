@@ -2,7 +2,8 @@ Source: sony-head-tracker
 Section: utils
 Priority: optional
 Maintainer: Sony Head Tracker contributors <NicholasSlattery@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), g++ (>= 4:13) | g++-13 | g++-14, make
+Build-Depends: debhelper-compat (= 13), g++ (>= 4:13) | g++-13 | g++-14, make,
+ libbluetooth-dev, libglib2.0-dev, pkg-config
 Standards-Version: 4.6.2
 Homepage: https://github.com/NicholasSlattery/sony-head-tracker
 Rules-Requires-Root: no

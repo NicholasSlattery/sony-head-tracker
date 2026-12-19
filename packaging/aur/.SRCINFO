@@ -10,11 +10,14 @@ pkgbase = sony-head-tracker-git
 	makedepends = git
 	makedepends = gcc
 	makedepends = make
+	makedepends = pkgconf
 	depends = gtk4>=4.12
 	depends = libadwaita>=1.4
 	depends = python-gobject
 	depends = python
 	depends = hicolor-icon-theme
+	depends = bluez-libs
+	depends = glib2
 	optdepends = opentrack: drive the in-game camera from the head-tracking data
 	optdepends = bluez-utils: pair the headset from the terminal with bluetoothctl
 	optdepends = p7zip: OpenTrack setup for Steam/Proton games
