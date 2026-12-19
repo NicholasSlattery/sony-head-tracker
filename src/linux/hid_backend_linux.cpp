@@ -10,6 +10,7 @@
 #include "sony_head_tracker/hid_report_parser.hpp"
 #include "sony_head_tracker/hid_usages.hpp"
 #include "sony_head_tracker/logger.hpp"
+#include "sony_head_tracker/macos_support.hpp"  // chooseReportInterval (pure, shared with macOS)
 #include "sony_head_tracker/platform_compat.hpp"
 
 #include <linux/hidraw.h>
@@ -298,16 +299,18 @@ bool configureFeatures(int fd, const ParsedDescriptor& desc) {
     for (const auto& f : desc.fields) {
         if (f.kind != ReportKind::feature || f.field.usagePage != kSensorPage) continue;
         if (f.field.usage == kReportInterval) {
-            const auto low = std::min(f.field.physicalMin, f.field.physicalMax);
-            const auto high = std::max(f.field.physicalMin, f.field.physicalMax);
-            const double scale = std::pow(10.0, f.field.unitExponent);
-            double targetSeconds = std::max(0.010, low * scale);
-            if (targetSeconds > 0.020 || high * scale < 0.010) targetSeconds = low * scale;
-            const long target = std::clamp<long>(std::lround(scale != 0 ? targetSeconds / scale : low), low, high);
+            // The field holds a logical value: map the 10-20 ms target through the
+            // descriptor's physical range rather than writing milliseconds into it.
+            // Same choice as macOS, so both platforms ask for the same rate.
+            const auto choice = chooseReportInterval(f.field);
+            if (!choice) {
+                Logger::instance().write(LogLevel::warning, std::format(L"Report interval range is unusable (report {}); leaving it unchanged", f.field.reportId));
+                continue;
+            }
             auto& r = ensure(f.field.reportId);
-            packBits(r, base + f.bitOffset, f.field.bitSize, static_cast<std::uint64_t>(target));
+            packBits(r, base + f.bitOffset, f.field.bitSize, static_cast<std::uint64_t>(choice->raw));
             wroteInterval = true;
-            Logger::instance().write(LogLevel::info, std::format(L"Encoded report interval {} (report {})", target, f.field.reportId));
+            Logger::instance().write(LogLevel::info, std::format(L"Encoded report interval {:.3f} ms as raw {} (report {})", choice->seconds * 1000.0, choice->raw, f.field.reportId));
         }
     }
 
