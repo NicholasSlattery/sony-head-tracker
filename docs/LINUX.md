@@ -38,8 +38,10 @@ ctest --test-dir build/linux --output-on-failure
 build/linux/sony-headphones --help
 ```
 
-The preview tarball contains a staged `usr/` tree. Review the files before
-installing. Use the source build below if you prefer a local checkout.
+The release tarball includes `sony-headphones`. `make`, `make install` and the
+AUR recipe do not build it, so on those installs the **Headphone controls** panel
+reports it as unavailable.
+
 When checking out scripts on Windows, use `bash scripts/name.sh` or restore
 execute permissions with `chmod +x scripts/*.sh` on Linux.
 
@@ -68,6 +70,25 @@ Pick whichever fits your setup:
   `make && sudo make install PREFIX=/usr`. This installs the CLI, the GUI launcher,
   the scripts, the udev rule, and the desktop entry system-wide. Remove with
   `sudo make uninstall PREFIX=/usr`.
+- **Release download (x86-64):** `sony-head-tracker-linux-x64.tar.gz` from the
+  [latest release](https://github.com/NicholasSlattery/sony-head-tracker/releases/latest).
+  It is built on Ubuntu 24.04 and needs glibc 2.38 or newer (Ubuntu 24.04,
+  Debian 13, Fedora 39 or later); on older systems, build from source. The GTK app
+  still needs the Python and GTK packages from [Install the runtime](#install-the-runtime),
+  but not the compilers. Its launchers expect `/usr`, and the archive also holds
+  docs at its top level, so extract only the `usr/` tree:
+
+  ```bash
+  sudo tar -xzf sony-head-tracker-linux-x64.tar.gz -C / ./usr
+  ```
+
+  Your package manager does not track these files. To remove them:
+
+  ```bash
+  tar -tzf sony-head-tracker-linux-x64.tar.gz ./usr | grep -v '/$' | sed 's/^\.//' | sudo xargs rm -f
+  sudo rm -r /usr/share/sony-head-tracker
+  ```
+
 - **AppImage (single file, any distro):** experimental, see
   [`packaging/appimage/`](../packaging/appimage/). Not sandboxed, so game setup and
   the recenter shortcut keep working.
@@ -228,9 +249,7 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 
 `make portable` links libstdc++ statically for redistribution (needed on SteamOS).
 Packaging recipes for AppImage, AUR, Debian, RPM and COPR live in
-[`packaging/`](../packaging/). They still point at the contributor's fork and
-need their URLs and maintainer fields updated before publishing from this
-repository.
+[`packaging/`](../packaging/) and build from this repository.
 
 ## Games through Proton
 
