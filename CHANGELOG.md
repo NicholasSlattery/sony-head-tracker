@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed Linux sensor interval requests on headsets whose HID values use a
+  different scale from milliseconds. Thanks to @melcodesdev in #29.
+- Linux release archives now store root ownership on files and directories.
+  The updated installation guide also protects existing directory permissions
+  when installing the original 3.0.0 archive.
+
 ## [3.0.0] - 2026-12-19
 
 - The Windows executable is now Authenticode-signed through Azure Artifact

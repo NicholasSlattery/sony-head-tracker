@@ -34,7 +34,17 @@ jobs:
           cp LICENSE THIRD_PARTY_NOTICES.txt README.md CHANGELOG.md build/package/
           cp -R docs build/package/
           cp docs/LINUX.md docs/PROTOCOL.md build/package/
-          tar -czf sony-head-tracker-linux-x64.tar.gz -C build/package .
+          # Never propagate the build runner's UID/GID into system directories.
+          tar --owner=0 --group=0 --numeric-owner -czf sony-head-tracker-linux-x64.tar.gz -C build/package .
+      - name: Verify Linux archive ownership
+        run: |
+          python3 - <<'PY'
+          import tarfile
+          with tarfile.open("sony-head-tracker-linux-x64.tar.gz") as archive:
+              for entry in archive:
+                  if (entry.uid, entry.gid) != (0, 0):
+                      raise SystemExit(f"{entry.name} has unexpected owner {entry.uid}:{entry.gid}")
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sony-head-tracker-linux
