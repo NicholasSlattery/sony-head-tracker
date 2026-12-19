@@ -76,7 +76,7 @@ python3 -m py_compile gui/sony_head_tracker_gui.py
 With the BlueZ and GIO development packages and `pkg-config` installed
 (`libbluetooth-dev libglib2.0-dev pkg-config` on Ubuntu), CMake also builds the
 optional `sony-headphones` controls helper and its tests, as CI does. Without
-them it skips that target and says so. The `Makefile` never builds it.
+them it skips that target and says so.
 
 Keep both builds warning-clean at `-Wall -Wextra`, the flags they already pass.
 Reading `/dev/hidraw*` needs the udev rule in [`extras/`](extras) or root. See
