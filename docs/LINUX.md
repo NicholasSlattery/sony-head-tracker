@@ -41,8 +41,9 @@ ctest --test-dir build/linux --output-on-failure
 build/linux/sony-headphones --help
 ```
 
-The preview tarball contains a staged `usr/` tree. Review the files before
-installing. Use the source build below if you prefer a local checkout.
+The release tarball includes `sony-headphones`. An install without it shows the
+**Headphone controls** panel as unavailable.
+
 When checking out scripts on Windows, use `bash scripts/name.sh` or restore
 execute permissions with `chmod +x scripts/*.sh` on Linux.
 
@@ -71,6 +72,43 @@ Pick whichever fits your setup:
   `make && sudo make install PREFIX=/usr`. This installs the CLI, the GUI launcher,
   the scripts, the udev rule, and the desktop entry system-wide. Remove with
   `sudo make uninstall PREFIX=/usr`.
+- **Release download (x86-64):** `sony-head-tracker-linux-x64.tar.gz` from the
+  [latest release](https://github.com/NicholasSlattery/sony-head-tracker/releases/latest).
+  The v3.0.0 binaries need glibc 2.38 or newer and a recent libstdc++
+  (GLIBCXX_3.4.32 for the helper). On older systems, build from source. The GTK app
+  still needs the Python and GTK packages from [Install the runtime](#install-the-runtime),
+  but not the compilers. Its launchers expect `/usr`, and the archive also holds
+  docs at its top level. Download `SHA256SUMS.txt` from the same release.
+  In the download directory, verify the archive before installing it with GNU tar.
+  Preserve existing system directory permissions and ignore the build machine's
+  file ownership, especially with the v3.0.0 archive.
+
+  ```bash
+  grep -E '^[0-9a-fA-F]{64}  sony-head-tracker-linux-x64\.tar\.gz$' SHA256SUMS.txt | sha256sum -c - &&
+    sudo tar --no-same-owner --no-overwrite-dir -xzf sony-head-tracker-linux-x64.tar.gz -C / ./usr
+  ```
+
+  Only use these removal commands for a manual archive install. If you
+  switched to a distribution package, use its package manager instead.
+  The last command leaves nonempty directories in place.
+
+  ```bash
+  sudo rm -f -- /usr/bin/sony-head-tracker /usr/bin/sony-headphones \
+    /usr/bin/sony-head-tracker-gui /usr/bin/sony-head-tracker-recenter \
+    /usr/lib/udev/rules.d/70-sony-head-tracker.rules \
+    /usr/share/applications/io.github.sonyheadtracker.desktop \
+    /usr/share/icons/hicolor/scalable/apps/io.github.sonyheadtracker.svg
+  sudo rm -f -- /usr/share/sony-head-tracker/sony_head_tracker_gui.py \
+    /usr/share/sony-head-tracker/extras/70-sony-head-tracker.rules \
+    /usr/share/sony-head-tracker/scripts/recenter.sh \
+    /usr/share/sony-head-tracker/scripts/connect-headset-hid.sh \
+    /usr/share/sony-head-tracker/scripts/setup-recenter-shortcut.sh \
+    /usr/share/sony-head-tracker/scripts/setup-steam-game.sh \
+    /usr/share/sony-head-tracker/scripts/install-opentrack.sh
+  sudo rmdir --ignore-fail-on-non-empty /usr/share/sony-head-tracker/scripts \
+    /usr/share/sony-head-tracker/extras /usr/share/sony-head-tracker
+  ```
+
 - **AppImage (single file, any distro):** experimental, see
   [`packaging/appimage/`](../packaging/appimage/). Not sandboxed, so game setup and
   the recenter shortcut keep working.
@@ -231,9 +269,7 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 
 `make portable` links libstdc++ statically for redistribution (needed on SteamOS).
 Packaging recipes for AppImage, AUR, Debian, RPM and COPR live in
-[`packaging/`](../packaging/). They still point at the contributor's fork and
-need their URLs and maintainer fields updated before publishing from this
-repository.
+[`packaging/`](../packaging/) and build from this repository.
 
 ## Games through Proton
 

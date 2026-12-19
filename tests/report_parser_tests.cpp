@@ -6,6 +6,7 @@
 
 #include "sony_head_tracker/hid_report_parser.hpp"
 #include "sony_head_tracker/hid_usages.hpp"
+#include "sony_head_tracker/macos_support.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -105,4 +106,87 @@ TEST(parser_finds_feature_interval_field) {
     CHECK(interval->bitOffset == 0);      // its own feature report, starts at 0
     CHECK(interval->field.bitSize == 16);
     CHECK(d.reportBufferBytes(ReportKind::feature, 1) == 3);   // 16 bits + report-ID byte
+}
+
+namespace {
+
+// Report Interval in the shape the Android head tracker reference uses: a 6-bit
+// logical 0..63 spread over a physical 10..100 ms. Linux used to write the
+// physical target (10, meaning 10 ms) straight into this logical field, which the
+// device reads as about 24 ms; the value has to go through the physical range.
+std::vector<std::uint8_t> referenceIntervalDescriptor() {
+    return {
+        0x05, 0x20,              // Usage Page (Sensor)
+        0x09, 0xE1,              // Usage (Other: Custom)
+        0xA1, 0x01,              // Collection (Application)
+          0x85, 0x01,            // Report ID 1
+          0x0A, 0x0E, 0x03,      // Usage (Report Interval 0x030E)
+          0x15, 0x00,            // Logical Min 0
+          0x25, 0x3F,            // Logical Max 63
+          0x35, 0x0A,            // Physical Min 10
+          0x45, 0x64,            // Physical Max 100
+          0x55, 0x0D,            // Unit Exponent -3 (milliseconds)
+          0x75, 0x06,            // Report Size 6
+          0x95, 0x01,            // Report Count 1
+          0xB1, 0x02,            // Feature (Data,Var,Abs)
+        0xC0,
+    };
+}
+
+// Report descriptor read from a WH-1000XM5 (firmware 2.5.1) over Bluetooth.
+const std::vector<std::uint8_t> kWh1000xm5Descriptor = {
+    0x05, 0x20, 0x09, 0xE1, 0xA1, 0x01, 0x85, 0x02, 0x0A, 0x08, 0x03, 0x15,
+    0x00, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x17, 0xB1, 0x03, 0x0A, 0x02, 0x03,
+    0x15, 0x80, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x10, 0xB1, 0x03, 0x85, 0x01,
+    0x0A, 0x16, 0x03, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x01, 0xA1,
+    0x02, 0x0A, 0x40, 0x08, 0x0A, 0x41, 0x08, 0xB1, 0x00, 0xC0, 0x0A, 0x19,
+    0x03, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x01, 0xA1, 0x02, 0x0A,
+    0x55, 0x08, 0x0A, 0x51, 0x08, 0xB1, 0x00, 0xC0, 0x0A, 0x0E, 0x03, 0x15,
+    0x00, 0x25, 0x3F, 0x35, 0x28, 0x45, 0x29, 0x75, 0x06, 0x95, 0x01, 0x66,
+    0x01, 0x10, 0x55, 0x0D, 0xB1, 0x02, 0x0A, 0x44, 0x05, 0x16, 0x01, 0x80,
+    0x26, 0xFF, 0x7F, 0x37, 0x60, 0x4F, 0x46, 0xED, 0x47, 0xA1, 0xB0, 0xB9,
+    0x12, 0x55, 0x08, 0x75, 0x10, 0x95, 0x03, 0x81, 0x02, 0x0A, 0x45, 0x05,
+    0x16, 0x01, 0x80, 0x26, 0xFF, 0x7F, 0x35, 0xE0, 0x45, 0x20, 0x55, 0x00,
+    0x75, 0x10, 0x95, 0x03, 0x81, 0x02, 0x0A, 0x46, 0x05, 0x15, 0x00, 0x25,
+    0x7F, 0x35, 0x00, 0x45, 0x00, 0x55, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81,
+    0x02, 0xC0,
+};
+
+const ParsedField* findIntervalField(const ParsedDescriptor& d) {
+    for (const auto& f : d.fields)
+        if (f.kind == ReportKind::feature && f.field.usagePage == kSensorPage && f.field.usage == kReportInterval) return &f;
+    return nullptr;
+}
+
+} // namespace
+
+TEST(interval_uses_the_physical_range_of_the_reference_field) {
+    const auto d = parseReportDescriptor(referenceIntervalDescriptor());
+    const auto* interval = findIntervalField(d);
+    CHECK(interval != nullptr);
+    if (!interval) return;
+    CHECK(interval->field.physicalMin == 10);
+    CHECK(interval->field.physicalMax == 100);
+    CHECK(interval->field.unitExponent == -3);
+    const auto choice = chooseReportInterval(interval->field);
+    CHECK(choice.has_value());
+    if (!choice) return;
+    CHECK(choice->raw == 1);                  // not 10, which would mean ~24 ms
+    CHECK(choice->seconds >= 0.010 && choice->seconds <= 0.020);
+}
+
+TEST(interval_stays_inside_the_wh1000xm5_range) {
+    const auto d = parseReportDescriptor(kWh1000xm5Descriptor);
+    const auto* interval = findIntervalField(d);
+    CHECK(interval != nullptr);
+    if (!interval) return;
+    CHECK(interval->field.logicalMin == 0);
+    CHECK(interval->field.logicalMax == 63);
+    CHECK(interval->field.physicalMin == 40);
+    CHECK(interval->field.physicalMax == 41);
+    const auto choice = chooseReportInterval(interval->field);
+    CHECK(choice.has_value());
+    if (!choice) return;
+    CHECK(choice->raw == 0);                  // 40 ms, the fastest this headset offers
+    CHECK(choice->seconds >= 0.040 && choice->seconds <= 0.041);
 }
