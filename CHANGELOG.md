@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Documented how to verify the Authenticode signature on the Windows
+  executable.
 - Fixed Linux sensor interval requests on headsets whose HID values use a
   different scale from milliseconds. Thanks to @melcodesdev in #29.
 - Linux release archives now store root ownership on files and directories.
