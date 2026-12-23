@@ -92,6 +92,15 @@ a larger preview.
    [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 7. Press **Recenter** (or Ctrl+Alt+C) while facing forward.
 
+The Windows executable is Authenticode-signed through Azure Artifact Signing.
+To verify a download in PowerShell:
+
+```powershell
+Get-AuthenticodeSignature .\sony-head-tracker.exe | Format-List Status, SignerCertificate
+```
+
+A `Valid` status confirms the signature and its timestamp.
+
 ### macOS 14 or later
 
 The macOS port includes a native SwiftUI application and a command-line bridge.
